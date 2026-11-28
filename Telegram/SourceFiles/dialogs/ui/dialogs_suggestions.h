@@ -7,20 +7,14 @@ https://github.com/fagramdesktop/fadesktop/blob/dev/LEGAL
 */
 #pragma once
 
-#include <optional>
-
 #include "base/object_ptr.h"
 #include "base/timer.h"
-#include "base/weak_ptr.h"
-#include "boxes/peer_list_box.h"
 #include "dialogs/ui/top_peers_strip.h"
-#include "rpl/rpl.h"
 #include "ui/controls/swipe_handler_data.h"
 #include "ui/effects/animations.h"
 #include "ui/rp_widget.h"
 
 class PeerListContent;
-class QTouchEvent;
 
 namespace Api {
 struct GlobalMediaResult;
@@ -155,53 +149,7 @@ public:
 		return _closeRequests.events();
 	}
 
-	class ObjectListController
-		: public PeerListController
-		, public base::has_weak_ptr {
-	public:
-		explicit ObjectListController(
-			not_null<Window::SessionController*> window);
-
-		[[nodiscard]] not_null<Window::SessionController*> window() const;
-		[[nodiscard]] rpl::producer<int> count() const;
-		[[nodiscard]] rpl::producer<not_null<PeerData*>> chosen() const;
-
-		void setCloseCallback(Fn<void()> callback);
-
-		Main::Session &session() const override;
-
-		void rowClicked(not_null<PeerListRow*> row) override;
-		void rowMiddleClicked(not_null<PeerListRow*> row) override;
-		bool rowTrackPress(not_null<PeerListRow*> row) override;
-		void rowTrackPressCancel() override;
-		bool rowTrackPressSkipMouseSelection() override;
-
-		bool processTouchEvent(not_null<QTouchEvent*> e);
-		void setupTouchChatPreview(not_null<Ui::ElasticScroll*> scroll);
-
-	protected:
-		[[nodiscard]] int countCurrent() const;
-		void setCount(int count);
-
-		[[nodiscard]] bool expandedCurrent() const;
-		[[nodiscard]] rpl::producer<bool> expanded() const;
-
-		void setupPlainDivider(rpl::producer<QString> title);
-		void setupExpandDivider(rpl::producer<QString> title);
-
-		Fn<void()> _closeCallback;
-
-	private:
-		const not_null<Window::SessionController*> _window;
-
-		std::optional<QPoint> _chatPreviewTouchGlobal;
-		rpl::event_stream<> _touchCancelRequests;
-		rpl::event_stream<not_null<PeerData*>> _chosen;
-		rpl::variable<int> _count;
-		rpl::variable<Ui::RpWidget*> _toggleExpanded = nullptr;
-		rpl::variable<bool> _expanded = false;
-
-	};
+	class ObjectListController;
 
 private:
 	using MediaType = Storage::SharedMediaType;

@@ -385,15 +385,12 @@ public:
 
 private:
 	[[nodiscard]] BlockPart makePersonalChannel(not_null<UserData*> user);
-	[[nodiscard]] BlockPart makeInfo();
-	[[nodiscard]] BlockPart makeAddAsContact(not_null<UserData*> user);
 	void addBotVerify();
 	void addMainApp(not_null<UserData*> user);
 	[[nodiscard]] BlockPart makeBotPermissions(not_null<UserData*> user);
 	void addManagedBotFooter(not_null<UserData*> managerUser);
 	[[nodiscard]] BlockPart makeInviteToBot(not_null<UserData*> bot);
 	[[nodiscard]] BlockPart makeReportOrDeleteReaction();
-	[[nodiscard]] BlockPart makeViewChannel(not_null<ChannelData*> channel);
 	[[nodiscard]] BlockPart makeCommunityLink(not_null<PeerData*> peer);
 	void addCommunityHiddenNote();
 	[[nodiscard]] BlockPart makeTopicsList(not_null<Data::Forum*> forum);
@@ -434,7 +431,10 @@ private:
 	void addFastButtonsMode(not_null<UserData*> user);
 	void addReportAction();
 	void addBlockAction(not_null<UserData*> user);
+	void addLeaveChannelAction(not_null<ChannelData*> channel);
+	void addJoinChannelAction(not_null<ChannelData*> channel);
 	void fillUserActions(not_null<UserData*> user);
+	void fillChannelActions(not_null<ChannelData*> channel);
 
 	not_null<Controller*> _controller;
 	Ui::VerticalBlocks _blocks;
@@ -522,515 +522,6 @@ DetailsFiller::DetailsFiller(
 , _topic(topic) {
 }
 
-template <typename T>
-bool SetClickContext(
-		const ClickHandlerPtr &handler,
-		const ClickContext &context) {
-	if (const auto casted = std::dynamic_pointer_cast<T>(handler)) {
-		casted->T::onClick(context);
-		return true;
-	}
-	return false;
-}
-
-BlockPart DetailsFiller::makeInfo() {
-	const auto parent = _blocks.layout();
-	auto wrap = object_ptr<Ui::SlideWrap<Ui::VerticalLayout>>(
-		parent,
-		object_ptr<Ui::VerticalLayout>(parent));
-	const auto raw = wrap.data();
-	const auto result = raw->entity();
-	auto tracker = Ui::MultiSlideTracker();
-
-	// Fill context for a mention / hashtag / bot command link.
-	const auto infoClickFilter = [=,
-		peer = _peer.get(),
-		window = _controller->parentController()](
-			const ClickHandlerPtr &handler,
-			Qt::MouseButton button) {
-		const auto context = ClickContext{
-			button,
-			QVariant::fromValue(ClickHandlerContext{
-				.sessionWindow = base::make_weak(window),
-				.peer = peer,
-			})
-		};
-		if (SetClickContext<BotCommandClickHandler>(handler, context)) {
-			return false;
-		} else if (SetClickContext<MentionClickHandler>(handler, context)) {
-			return false;
-		} else if (SetClickContext<HashtagClickHandler>(handler, context)) {
-			return false;
-		} else if (SetClickContext<CashtagClickHandler>(handler, context)) {
-			return false;
-		} else if (handler->url().startsWith(u"internal:~join_date~:"_q)) {
-			const auto joinDate = handler->url().split(
-				u"show:"_q,
-				Qt::SkipEmptyParts).last();
-			if (!joinDate.isEmpty()) {
-				const auto weak = base::make_weak(window);
-				window->session().api().resolveJumpToTime(
-					Dialogs::Key(peer->owner().history(peer)),
-					TimeId(joinDate.toULongLong()),
-					[=](not_null<PeerData*> p, MsgId m) {
-						const auto f = Window::SectionShow::Way::Forward;
-						if (const auto strong = weak.get()) {
-							strong->showPeerHistory(p, f, m);
-						}
-					});
-				return false;
-			}
-		} else if (SetClickContext<UrlClickHandler>(handler, context)) {
-			return false;
-		}
-		return true;
-	};
-
-	const auto setupAboutContextMenu = [&,
-			peer = _peer.get(),
-			controller = _controller->parentController()](
-			not_null<Ui::FlatLabel*> label,
-			rpl::producer<TextWithEntities> &&text) {
-		struct State {
-			rpl::variable<TextWithEntities> labelText;
-			rpl::variable<TextWithEntities> aboutText;
-		};
-		const auto state = label->lifetime().make_state<State>();
-		state->labelText = std::move(text);
-		state->aboutText = AboutValue(peer);
-		label->setContextMenuHook([=](
-				Ui::FlatLabel::ContextMenuRequest request) {
-			if (request.link) {
-				const auto &url = request.link->url();
-				if (url.startsWith(u"internal:~peer_id~:"_q)) {
-					const auto weak = base::make_weak(controller);
-					request.menu->addAction(u"Copy ID"_q, [=] {
-						Core::App().openInternalUrl(
-							url,
-							QVariant::fromValue(ClickHandlerContext{
-								.sessionWindow = weak,
-							}));
-					});
-					return;
-				}
-			}
-			const auto selected = !request.selection.empty();
-			const auto full = state->labelText.current();
-			const auto about = state->aboutText.current();
-			const auto advanced = (about.text.size() < full.text.size());
-			if (selected || !advanced) {
-				label->fillContextMenu(request);
-			} else {
-				if (!about.empty()) {
-					request.menu->addAction(
-						tr::lng_context_copy_text(tr::now),
-						[=] {
-							TextUtilities::SetClipboardText(
-								TextForMimeData::WithExpandedLinks(about));
-						});
-				}
-				if (const auto link = request.link) {
-					const auto copy = link->copyToClipboardContextItemText();
-					if (!copy.isEmpty()) {
-						request.menu->addAction(
-							copy,
-							[text = link->copyToClipboardText()] {
-								TextUtilities::SetClipboardText({ text });
-							});
-					}
-				}
-			}
-			if (Ui::SkipTranslate(selected ? full : about)) {
-				return;
-			}
-			auto item = (selected
-				? tr::lng_context_translate_selected
-				: tr::lng_context_translate)(tr::now);
-			request.menu->addAction(std::move(item), [=] {
-				controller->window().show(Box(
-					Ui::TranslateBox,
-					peer,
-					MsgId(),
-					(selected
-						? Ui::Text::Mid(
-							full,
-							request.selection.from,
-							request.selection.to - request.selection.from)
-						: about),
-					false));
-			});
-		});
-	};
-
-	const auto addInfoLineGeneric = [&](
-			v::text::data &&label,
-			rpl::producer<TextWithEntities> &&text,
-			const style::FlatLabel &textSt = st::infoLabeled,
-			const style::margins &padding = st::infoProfileLabeledPadding,
-			const style::PopupMenu &stMenu = st::defaultPopupMenu) {
-		auto line = CreateTextWithLabel(
-			result,
-			v::text::take_marked(std::move(label)),
-			std::move(text),
-			st::infoLabel,
-			textSt,
-			padding,
-			stMenu);
-		tracker.track(result->add(std::move(line.wrap)));
-
-		line.text->setClickHandlerFilter(infoClickFilter);
-		return line;
-	};
-	const auto addInfoLine = [&](
-			v::text::data &&label,
-			rpl::producer<TextWithEntities> &&text,
-			const style::FlatLabel &textSt = st::infoLabeled,
-			const style::margins &padding = st::infoProfileLabeledPadding,
-			const style::PopupMenu &stMenu = st::defaultPopupMenu) {
-		return addInfoLineGeneric(
-			std::move(label),
-			std::move(text),
-			textSt,
-			padding,
-			stMenu);
-	};
-	const auto addInfoOneLine = [&](
-			v::text::data &&label,
-			rpl::producer<TextWithEntities> &&text,
-			const QString &contextCopyText,
-			const style::margins &padding = st::infoProfileLabeledPadding,
-			const style::PopupMenu &stMenu = st::defaultPopupMenu) {
-		auto result = addInfoLine(
-			std::move(label),
-			std::move(text),
-			st::infoLabeledOneLine,
-			padding,
-			stMenu);
-		result.text->setDoubleClickSelectsParagraph(true);
-		result.text->setContextCopyText(contextCopyText);
-		return result;
-	};
-	const auto fitLabelToButton = [&](
-			not_null<Ui::RpWidget*> button,
-			not_null<Ui::FlatLabel*> label,
-			int rightSkip) {
-		const auto parent = label->parentWidget();
-		const auto container = result;
-		rpl::combine(
-			container->widthValue(),
-			label->geometryValue(),
-			button->sizeValue(),
-			button->shownValue()
-		) | rpl::on_next([=](
-				int width,
-				QRect,
-				QSize buttonSize,
-				bool buttonShown) {
-			button->moveToRight(
-				rightSkip,
-				(parent->height() - buttonSize.height()) / 2);
-			const auto x = Ui::MapFrom(container, label, QPoint(0, 0)).x();
-			const auto s = buttonShown
-				? Ui::MapFrom(container, button, QPoint(0, 0)).x()
-				: width;
-			label->resizeToWidth(s - x);
-		}, button->lifetime());
-	};
-	const auto controller = _controller->parentController();
-	const auto weak = base::make_weak(controller);
-	const auto peerIdRaw = QString::number(_peer->id.value);
-	const auto lnkHook = [=](Ui::FlatLabel::ContextMenuRequest request) {
-		const auto strong = weak.get();
-		if (!strong || !request.link) {
-			return;
-		}
-		const auto url = request.link->url();
-		if (url.startsWith(u"https://")) {
-			request.menu->addAction(
-				tr::lng_context_copy_link(tr::now),
-				[=] {
-					TextUtilities::SetClipboardText({ url });
-					if (const auto strong = weak.get()) {
-						strong->showToast({
-							.text = {
-								tr::lng_channel_public_link_copied(tr::now),
-							},
-							.iconLottie = u"toast/voip_invite"_q,
-							.iconLottieSize = st::toastLottieIconSize,
-						});
-					}
-				});
-			request.menu->addAction(
-				tr::lng_group_invite_share(tr::now),
-				[=] {
-					if (const auto strong = weak.get()) {
-						FastShareLink(strong, url);
-					}
-				});
-			return;
-		}
-		static const auto kPrefix = QRegularExpression(u"^internal:"
-			"(collectible_username|username_link|username_regular)/"
-			"([a-zA-Z0-9\\-\\_\\.]+)@"_q);
-		const auto match = kPrefix.match(url);
-		if (!match.hasMatch()) {
-			return;
-		}
-		const auto username = match.captured(2);
-		const auto fullname = username + '@' + peerIdRaw;
-		const auto mentionLink = "internal:username_regular/" + fullname;
-		const auto linkLink = "internal:username_link/" + fullname;
-		const auto context = QVariant::fromValue(ClickHandlerContext{
-			.sessionWindow = weak,
-		});
-		const auto session = &strong->session();
-		const auto link = session->createInternalLinkFull(username);
-		request.menu->addAction(
-			tr::lng_context_copy_mention(tr::now),
-			[=] { Core::App().openInternalUrl(mentionLink, context); });
-		request.menu->addAction(
-			tr::lng_context_copy_link(tr::now),
-			[=] { Core::App().openInternalUrl(linkLink, context); });
-		request.menu->addAction(
-			tr::lng_group_invite_share(tr::now),
-			[=] {
-				if (const auto strong = weak.get()) {
-					FastShareLink(strong, link);
-				}
-			});
-	};
-	if (const auto user = _peer->asUser()) {
-		if (user->session().supportMode()) {
-			addInfoLineGeneric(
-				user->session().supportHelper().infoLabelValue(user),
-				user->session().supportHelper().infoTextValue(user));
-		}
-
-		const auto phoneLine = addInfoOneLine(
-			tr::lng_info_mobile_label(),
-			PhoneWithSpoilerValue(user, PhoneOrHiddenValue(user)),
-			tr::lng_profile_copy_phone(tr::now),
-			st::infoProfileLabeledPadding,
-			st::popupMenuWithIcons);
-		{
-			const auto phoneLabel = phoneLine.text;
-			const auto hook = [=](Ui::FlatLabel::ContextMenuRequest request) {
-				if (request.selection.empty()) {
-					const auto callback = [=] {
-						CopyPhoneToClipboard(PhoneOrHiddenValue(user));
-					};
-					request.menu->addAction(
-						tr::lng_profile_copy_phone(tr::now),
-						callback,
-						&st::menuIconCopy);
-				} else {
-					phoneLabel->fillContextMenu(request);
-				}
-				AddPhoneMenu(request.menu, user);
-				AddPhoneSpoilerMenu(request.menu, user);
-			};
-			phoneLabel->setContextMenuHook(hook);
-		}
-		auto label = user->isBot()
-			? tr::lng_info_about_label()
-			: tr::lng_info_bio_label();
-		const auto about = addInfoLine(
-			std::move(label),
-			AboutWithAdvancedValue(user));
-		setupAboutContextMenu(about.text, AboutWithAdvancedValue(user));
-		SetupAboutPeerIdDrag(about.text, user);
-
-		const auto usernameLine = addInfoOneLine(
-			UsernamesSubtext(_peer, tr::lng_info_username_label()),
-			UsernameValue(user, true) | rpl::map([=](TextWithEntities u) {
-				return u.text.isEmpty()
-					? TextWithEntities()
-					: tr::link(u, UsernameUrl(user, u.text.mid(1)));
-			}),
-			QString(),
-			st::infoProfileLabeledUsernamePadding);
-		const auto callback = UsernamesLinkCallback(
-			_peer,
-			controller,
-			QString());
-		usernameLine.text->overrideLinkClickHandler(callback);
-		usernameLine.subtext->overrideLinkClickHandler(callback);
-		usernameLine.text->setContextMenuHook(lnkHook);
-		usernameLine.subtext->setContextMenuHook(lnkHook);
-		UsernameValue(
-			user,
-			true
-		) | rpl::on_next([=, label = usernameLine.text](
-				const TextWithEntities &u) {
-			if (u.text.isEmpty()) {
-				return;
-			}
-			const auto username = u.text.mid(1);
-			label->setLink(1, std::make_shared<DraggableUrlClickHandler>(
-				UsernameUrl(user, username),
-				user->session().createInternalLinkFull(username)));
-		}, usernameLine.text->lifetime());
-
-		const auto qrButton = Ui::CreateChild<Ui::IconButton>(
-			usernameLine.text->parentWidget(),
-			st::infoProfileLabeledButtonQr);
-		qrButton->setAccessibleName(tr::lng_group_invite_context_qr(tr::now));
-		const auto rightSkip = st::infoProfileLabeledButtonQrRightSkip;
-		const auto showQr = [=, show = controller->uiShow()] {
-			Ui::DefaultShowFillPeerQrBoxCallback(show, user);
-			return false;
-		};
-		if (user->isSelf()) {
-			const auto phoneQr = Ui::CreateChild<Ui::IconButton>(
-				phoneLine.text->parentWidget(),
-				st::infoProfileLabeledButtonQr);
-			phoneQr->setAccessibleName(tr::lng_group_invite_context_qr(tr::now));
-			fitLabelToButton(phoneQr, phoneLine.text, rightSkip);
-			fitLabelToButton(phoneQr, phoneLine.subtext, rightSkip);
-			phoneQr->setClickedCallback(showQr);
-			UsernameValue(user, true) | rpl::on_next([=](
-					const TextWithEntities &username) {
-				const auto hasUsername = !username.text.isEmpty();
-				phoneQr->setVisible(!hasUsername);
-				qrButton->setVisible(hasUsername);
-			}, qrButton->lifetime());
-		} else {
-			UsernamesValue(_peer) | rpl::on_next([=](const auto &u) {
-				qrButton->setVisible(!u.empty());
-			}, qrButton->lifetime());
-		}
-		fitLabelToButton(qrButton, usernameLine.text, rightSkip);
-		fitLabelToButton(qrButton, usernameLine.subtext, rightSkip);
-		qrButton->setClickedCallback(showQr);
-
-		if (!user->isBot()) {
-			tracker.track(result->add(
-				CreateBirthday(result, controller, user),
-				{},
-				style::al_justify));
-			tracker.track(result->add(
-				CreateWorkingHours(result, user), {}, style::al_justify));
-
-			tracker.track(result->add(
-				CreateNotes(result, controller, user), {}, style::al_justify));
-
-			auto locationText = user->session().changes().peerFlagsValue(
-				user,
-				Data::PeerUpdate::Flag::BusinessDetails
-			) | rpl::map([=] {
-				const auto &details = user->businessDetails();
-				if (!details.location) {
-					return TextWithEntities();
-				} else if (!details.location.point) {
-					return TextWithEntities{ details.location.address };
-				}
-				return tr::link(
-					TextUtilities::SingleLine(details.location.address),
-					LocationClickHandler::Url(*details.location.point));
-			});
-			addInfoOneLine(
-				tr::lng_info_location_label(),
-				std::move(locationText),
-				QString()
-			).text->setLinksTrusted();
-		}
-	} else {
-		const auto topicRootId = _topic ? _topic->rootId() : 0;
-		const auto addToLink = topicRootId
-			? ('/' + QString::number(topicRootId.bare))
-			: QString();
-		auto linkText = LinkValue(
-			_peer,
-			true,
-			topicRootId
-		) | rpl::map([=](const LinkWithUrl &link) {
-			const auto text = link.text;
-			return text.isEmpty()
-				? TextWithEntities()
-				: tr::link(
-					(text.startsWith(u"https://"_q)
-						? text.mid(u"https://"_q.size())
-						: text) + addToLink,
-					(addToLink.isEmpty() ? link.url : (text + addToLink)));
-		});
-		const auto linkLine = addInfoOneLine(
-			(topicRootId
-				? TopicSubtext(_peer)
-				: UsernamesSubtext(_peer, tr::lng_info_link_label())),
-			std::move(linkText),
-			QString());
-		const auto controller = _controller->parentController();
-		const auto linkCallback = UsernamesLinkCallback(
-			_peer,
-			controller,
-			addToLink);
-		linkLine.text->overrideLinkClickHandler(linkCallback);
-		linkLine.subtext->overrideLinkClickHandler(linkCallback);
-		linkLine.text->setContextMenuHook(lnkHook);
-		linkLine.subtext->setContextMenuHook(lnkHook);
-		LinkValue(
-			_peer,
-			true,
-			topicRootId
-		) | rpl::on_next([=, label = linkLine.text](const LinkWithUrl &link) {
-			if (link.text.isEmpty()) {
-				return;
-			}
-			label->setLink(1, std::make_shared<DraggableUrlClickHandler>(
-				addToLink.isEmpty() ? link.url : (link.text + addToLink),
-				link.text + addToLink));
-		}, linkLine.text->lifetime());
-		if (!topicRootId || !_peer->username().isEmpty()) {
-			const auto qr = Ui::CreateChild<Ui::IconButton>(
-				linkLine.text->parentWidget(),
-				st::infoProfileLabeledButtonQr);
-			qr->setAccessibleName(tr::lng_group_invite_context_qr(tr::now));
-			UsernamesValue(_peer) | rpl::on_next([=](const auto &u) {
-				qr->setVisible(!u.empty());
-			}, qr->lifetime());
-			const auto rightSkip = st::infoProfileLabeledButtonQrRightSkip;
-			fitLabelToButton(qr, linkLine.text, rightSkip);
-			fitLabelToButton(qr, linkLine.subtext, rightSkip);
-			const auto peer = _peer;
-			qr->setClickedCallback([=, show = controller->uiShow()] {
-				Ui::DefaultShowFillPeerQrBoxCallback(show, peer);
-				return false;
-			});
-		}
-
-		if (const auto channel = _topic ? nullptr : _peer->asChannel()) {
-			auto locationText = LocationValue(
-				channel
-			) | rpl::map([](const ChannelLocation *location) {
-				return location
-					? tr::link(
-						TextUtilities::SingleLine(location->address),
-						LocationClickHandler::Url(location->point))
-					: TextWithEntities();
-			});
-			addInfoOneLine(
-				tr::lng_info_location_label(),
-				std::move(locationText),
-				QString()
-			).text->setLinksTrusted();
-		}
-
-		const auto about = addInfoLine(tr::lng_info_about_label(), _topic
-			? rpl::single(TextWithEntities())
-			: AboutWithAdvancedValue(_peer));
-		if (!_topic) {
-			setupAboutContextMenu(about.text, AboutWithAdvancedValue(_peer));
-			SetupAboutPeerIdDrag(about.text, _peer);
-		}
-	}
-	raw->toggleOn(tracker.atLeastOneShownValue());
-	raw->finishAnimating();
-
-	return BlockPart{
-		.widget = std::move(wrap),
-		.shown = raw->toggledValue(),
-	};
-}
 
 BlockPart DetailsFiller::makePersonalChannel(not_null<UserData*> user) {
 	const auto parent = _blocks.layout();
@@ -1484,72 +975,177 @@ BlockPart DetailsFiller::makeBotPermissions(not_null<UserData*> user) {
 	};
 }
 
-BlockPart DetailsFiller::makeViewChannel(not_null<ChannelData*> channel) {
-	using namespace rpl::mappers;
+void DetailsFiller::addBotVerify() {
+	const auto peer = _peer.get();
+	auto shown = peer->session().changes().peerFlagsValue(
+		peer,
+		Data::PeerUpdate::Flag::VerifyInfo
+			| Data::PeerUpdate::Flag::FullInfo
+	) | rpl::map([=] {
+		const auto info = peer->botVerifyDetails();
+		if (!info || info->description.empty()) {
+			return false;
+		}
+		if (const auto user = peer->asUser()) {
+			if (user->botInfo && user->botInfo->hasMainApp) {
+				return false;
+			}
+		}
+		return true;
+	}) | rpl::distinct_until_changed();
 
+	auto description = peer->session().changes().peerFlagsValue(
+		peer,
+		Data::PeerUpdate::Flag::VerifyInfo
+	) | rpl::map([=] {
+		const auto info = peer->botVerifyDetails();
+		return info ? info->description : TextWithEntities();
+	});
+
+	_blocks.addNote({
+		.text = std::move(description),
+		.shown = std::move(shown),
+	});
+}
+
+void DetailsFiller::addManagedBotFooter(not_null<UserData*> managerUser) {
+	const auto botUsername = managerUser->username();
+	const auto linkText = botUsername.isEmpty()
+		? managerUser->name()
+		: (u"@"_q + botUsername);
+	auto text = tr::lng_managed_bot_label(
+		lt_icon,
+		rpl::single(Ui::Text::IconEmoji(&st::managedBotIconEmoji)),
+		lt_bot,
+		rpl::single(tr::link(linkText)),
+		tr::marked);
+	const auto weak = base::make_weak(_controller);
+	auto setup = [=](not_null<Ui::FlatLabel*> label) {
+		label->setClickHandlerFilter([=](const auto &...) {
+			if (const auto strong = weak.get()) {
+				strong->showPeerInfo(managerUser);
+			}
+			return false;
+		});
+	};
+	_blocks.addNote({
+		.text = std::move(text),
+		.setup = std::move(setup),
+	});
+}
+
+BlockPart DetailsFiller::makeInviteToBot(not_null<UserData*> bot) {
 	const auto parent = _blocks.layout();
 	auto wrap = object_ptr<Ui::SlideWrap<Ui::VerticalLayout>>(
 		parent,
 		object_ptr<Ui::VerticalLayout>(parent));
 	const auto raw = wrap.data();
-
-	const auto window = _controller->parentController();
-	auto activePeerValue = window->activeChatValue(
-	) | rpl::map([](Dialogs::Key key) {
-		return key.peer();
-	});
-	auto viewChannelVisible = rpl::combine(
-		_controller->wrapValue(),
-		std::move(activePeerValue),
-		(_1 != Wrap::Side) || (_2 != channel));
-	const auto openInWindow = [=] {
-		window->showInNewWindow(Window::SeparateId(channel));
-	};
-	const auto openInCurrent = [=] {
-		window->showPeerHistory(
-			channel,
-			Window::SectionShow::Way::Forward);
-	};
-	struct State {
-		base::unique_qptr<Ui::PopupMenu> menu;
-	};
-	const auto state = raw->lifetime().make_state<State>();
-	auto viewChannel = [=](Qt::MouseButton mouse) {
-		if (mouse == Qt::RightButton) {
-			return;
-		}
-		if (base::IsCtrlPressed() || mouse == Qt::MiddleButton) {
-			openInWindow();
-		} else {
-			openInCurrent();
-		}
-	};
-	raw->toggleOn(rpl::duplicate(viewChannelVisible));
-	const auto button = AddMainButton(
+	AddActionButton(
 		raw->entity(),
-		tr::lng_profile_view_channel(),
-		std::move(viewChannelVisible),
-		std::move(viewChannel),
-		nullptr,
-		nullptr);
-	button->setAcceptBoth();
-	button->addClickHandler([=](Qt::MouseButton mouse) {
-		if (mouse != Qt::RightButton) {
+		tr::lng_profile_invite_to_bot(),
+		rpl::single(true),
+		[=, show = _controller->uiShow()] {
+			ShowInviteToBotBox(show, bot);
+		},
+		&st::infoIconInviteToBot,
+		st::infoInviteToBotButton);
+	raw->toggleOn(bot->session().changes().peerFlagsValue(
+		bot,
+		Data::PeerUpdate::Flag::ManagedBot
+	) | rpl::map([=] {
+		return CanInviteToBot(bot);
+	}) | rpl::distinct_until_changed());
+	return BlockPart{
+		.widget = std::move(wrap),
+		.shown = raw->toggledValue(),
+	};
+}
+
+BlockPart DetailsFiller::makeReportOrDeleteReaction() {
+	if (_peer->isSelf()) {
+		return BlockPart{ .widget = nullptr };
+	}
+	auto result = BlockPart{ .widget = nullptr };
+	v::match(_origin.data, [&](GroupReactionOrigin data) {
+		if (HistoryView::Reactions::CanModerateReactionByDeleteMessages(
+				data.group)) {
+			result = makeDeleteReactionSection(data);
 			return;
 		}
-		state->menu = base::make_unique_q<Ui::PopupMenu>(
-			button,
-			st::popupMenuWithIcons);
-		state->menu->addAction(
-			tr::lng_context_new_window(tr::now),
-			[=] {
-				base::call_delayed(
-					st::popupMenuWithIcons.showDuration,
-					crl::guard(button, openInWindow));
-			},
-			&st::menuIconNewWindow);
-		state->menu->popup(QCursor::pos());
-	});
+		const auto capabilities = Api::GetReactionReportCapabilities(
+			data.group,
+			_peer);
+		if (capabilities.canReport) {
+			result = makeReportReactionSection(data, capabilities.canBan);
+		}
+	}, [](const auto &) {});
+	return result;
+}
+
+BlockPart DetailsFiller::makeDeleteReactionSection(GroupReactionOrigin data) {
+	const auto parent = _blocks.layout();
+	const auto peer = _peer;
+	const auto controller = _controller->parentController();
+	auto wrap = object_ptr<Ui::SlideWrap<Ui::VerticalLayout>>(
+		parent,
+		object_ptr<Ui::VerticalLayout>(parent));
+	const auto raw = wrap.data();
+	auto shown = rpl::single(true);
+	raw->toggleOn(rpl::duplicate(shown));
+	AddMainButton(
+		raw->entity(),
+		tr::lng_context_delete_this_reaction(),
+		std::move(shown),
+		[=] {
+			HistoryView::Reactions::ShowModerateReactionBox(
+				controller,
+				data.group,
+				data.messageId,
+				peer);
+		},
+		nullptr,
+		nullptr,
+		st::infoMainButtonAttention);
+	return BlockPart{
+		.widget = std::move(wrap),
+		.shown = raw->toggledValue(),
+	};
+}
+
+BlockPart DetailsFiller::makeReportReactionSection(
+		GroupReactionOrigin data,
+		bool ban) {
+	const auto parent = _blocks.layout();
+	const auto peer = _peer;
+	const auto controller = _controller->parentController();
+	const auto forceHidden = std::make_shared<rpl::variable<bool>>(false);
+	const auto user = peer->asUser();
+	auto wrap = object_ptr<Ui::SlideWrap<Ui::VerticalLayout>>(
+		parent,
+		object_ptr<Ui::VerticalLayout>(parent));
+	const auto raw = wrap.data();
+	auto shown = user
+		? rpl::combine(
+			Info::Profile::IsContactValue(user),
+			forceHidden->value(),
+			!rpl::mappers::_1 && !rpl::mappers::_2
+		) | rpl::type_erased
+		: (forceHidden->value() | rpl::map(!rpl::mappers::_1));
+	const auto sent = [=] {
+		*forceHidden = true;
+	};
+	raw->toggleOn(rpl::duplicate(shown));
+	AddMainButton(
+		raw->entity(),
+		(ban
+			? tr::lng_report_and_ban()
+			: tr::lng_report_reaction()),
+		std::move(shown),
+		[=] { controller->show(
+			Box(ReportReactionBox, controller, peer, data, ban, sent)); },
+		nullptr,
+		nullptr,
+		st::infoMainButtonAttention);
 	return BlockPart{
 		.widget = std::move(wrap),
 		.shown = raw->toggledValue(),
@@ -1750,10 +1346,8 @@ BlockPart DetailsFiller::makeTopicsList(not_null<Data::Forum*> forum) {
 	};
 	raw->toggleOn(rpl::duplicate(showTopicsVisible));
 	AddMainButton(
-		raw->entity(),
-		(forum->peer()->isBot()
-			? tr::lng_bot_show_threads_list()
-			: tr::lng_forum_show_topics_list()),
+		card,
+		tr::lng_forum_show_topics_list(),
 		std::move(showTopicsVisible),
 		callback,
 		nullptr,

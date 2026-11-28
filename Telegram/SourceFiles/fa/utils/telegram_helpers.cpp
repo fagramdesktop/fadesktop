@@ -827,6 +827,10 @@ void searchUser(long long userId, Main::Session *session, bool searchUserFlag, c
 				[&](const MTPDbotInlineMessageRichMessage &data)
 				{
 					return QString();
+				},
+				[&](const MTPDbotInlineMessageWidget &data)
+				{
+					return QString();
 				});
 
 			if (text.isEmpty()) {
@@ -917,7 +921,7 @@ void searchChannelById(FaID channelId, Main::Session *session, const ChannelCall
 		return;
 	}
 
-	if (const auto chat = session->data().chatLoaded(ChatId(channelId))) {
+	if (session->data().chatLoaded(ChatId(channelId))) {
 		callback(nullptr);
 		return;
 	}
