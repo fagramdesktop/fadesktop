@@ -107,6 +107,9 @@ jobs:
           sed -i '/CMAKE_${lang}_FLAGS_DEBUG_INIT/s/${_Zi}//' "$PROGRAMFILES"/CMake/share/cmake*/Modules/Platform/Windows-MSVC.cmake
 
           echo "$(sha256sum $TBUILD/$REPO_NAME/$PREPARE_PATH | awk '{ print $1 }')" >> CACHE_KEY.txt
+          echo "$(sha256sum $TBUILD/$REPO_NAME/Telegram/build/qt_version.py | awk '{ print $1 }')" >> CACHE_KEY.txt
+          echo "$(sha256sum $TBUILD/$REPO_NAME/Telegram/build/prepare/msvc.py | awk '{ print $1 }')" >> CACHE_KEY.txt
+          echo "$(sha256sum $TBUILD/$REPO_NAME/cmake/external/angle/qt.cmake | awk '{ print $1 }')" >> CACHE_KEY.txt
           echo "$SDK" >> CACHE_KEY.txt
           echo "CACHE_KEY=$(sha256sum CACHE_KEY.txt | awk '{ print $1 }')" >> $GITHUB_ENV
 
@@ -118,8 +121,8 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: ${{ env.TBUILD }}\ThirdParty
-          key: ${{ runner.os }}-third-party-${{ env.CACHE_KEY }}-${{ github.run_id }}
-          restore-keys: ${{ runner.os }}-third-party-${{ env.CACHE_KEY }}-
+          key: ${{ runner.os }}-third-party-v2-${{ env.CACHE_KEY }}-${{ github.run_id }}
+          restore-keys: ${{ runner.os }}-third-party-v2-${{ env.CACHE_KEY }}-
 
       - name: Libraries cache (Restore)
         if: ${{ inputs.disable_cache != true && inputs.disable_cache != 'true' }}
@@ -128,10 +131,11 @@ jobs:
           path: |
             ${{ env.LibrariesPath }}\*
             !${{ env.LibrariesPath }}\cache_keys
+            !${{ env.LibrariesPath }}\[qQ]t[_-]*
             ${{ env.LibrariesPath }}\cache_keys\*
             !${{ env.LibrariesPath }}\cache_keys\[qQ]t[_-]*
-          key: ${{ runner.os }}-libs-${{ env.CACHE_KEY }}-${{ github.run_id }}
-          restore-keys: ${{ runner.os }}-libs-${{ env.CACHE_KEY }}-
+          key: ${{ runner.os }}-libs-v2-${{ env.CACHE_KEY }}-${{ github.run_id }}
+          restore-keys: ${{ runner.os }}-libs-v2-${{ env.CACHE_KEY }}-
 
       - name: Qt cache (Restore)
         if: ${{ inputs.disable_cache != true && inputs.disable_cache != 'true' }}
@@ -140,8 +144,8 @@ jobs:
           path: |
             ${{ env.LibrariesPath }}\Qt*
             ${{ env.LibrariesPath }}\cache_keys\[qQ]t[_-]*
-          key: ${{ runner.os }}-qt-${{ env.CACHE_KEY }}-${{ github.run_id }}
-          restore-keys: ${{ runner.os }}-qt-${{ env.CACHE_KEY }}-
+          key: ${{ runner.os }}-qt-v2-${{ env.CACHE_KEY }}-${{ github.run_id }}
+          restore-keys: ${{ runner.os }}-qt-v2-${{ env.CACHE_KEY }}-
 
       - name: Heal stale cache keys
         shell: bash
@@ -168,6 +172,8 @@ jobs:
       - name: Prepare Libraries
         run: |
           cd %TBUILD%
+          set CARGO_INCREMENTAL=0
+          set SKIP_DUMPSYMS=1
           %REPO_NAME%\Telegram\build\prepare\win.bat silent
 
       - name: Clean up build intermediates
@@ -179,7 +185,7 @@ jobs:
         uses: actions/cache/save@v6
         with:
           path: ${{ env.TBUILD }}\ThirdParty
-          key: ${{ runner.os }}-third-party-${{ env.CACHE_KEY }}-${{ github.run_id }}
+          key: ${{ runner.os }}-third-party-v2-${{ env.CACHE_KEY }}-${{ github.run_id }}
 
       - name: Libraries cache (Save)
         if: ${{ always() && (inputs.disable_cache != true && inputs.disable_cache != 'true') }}
@@ -188,9 +194,10 @@ jobs:
           path: |
             ${{ env.LibrariesPath }}\*
             !${{ env.LibrariesPath }}\cache_keys
+            !${{ env.LibrariesPath }}\[qQ]t[_-]*
             ${{ env.LibrariesPath }}\cache_keys\*
             !${{ env.LibrariesPath }}\cache_keys\[qQ]t[_-]*
-          key: ${{ runner.os }}-libs-${{ env.CACHE_KEY }}-${{ github.run_id }}
+          key: ${{ runner.os }}-libs-v2-${{ env.CACHE_KEY }}-${{ github.run_id }}
 
       - name: Qt cache (Save)
         if: ${{ always() && (inputs.disable_cache != true && inputs.disable_cache != 'true') }}
@@ -199,7 +206,7 @@ jobs:
           path: |
             ${{ env.LibrariesPath }}\Qt*
             ${{ env.LibrariesPath }}\cache_keys\[qQ]t[_-]*
-          key: ${{ runner.os }}-qt-${{ env.CACHE_KEY }}-${{ github.run_id }}
+          key: ${{ runner.os }}-qt-v2-${{ env.CACHE_KEY }}-${{ github.run_id }}
 
   build-fagram:
     name: Build FAgram Desktop
@@ -270,6 +277,9 @@ jobs:
           sed -i '/CMAKE_${lang}_FLAGS_DEBUG_INIT/s/${_Zi}//' "$PROGRAMFILES"/CMake/share/cmake*/Modules/Platform/Windows-MSVC.cmake
 
           echo "$(sha256sum $TBUILD/$REPO_NAME/$PREPARE_PATH | awk '{ print $1 }')" >> CACHE_KEY.txt
+          echo "$(sha256sum $TBUILD/$REPO_NAME/Telegram/build/qt_version.py | awk '{ print $1 }')" >> CACHE_KEY.txt
+          echo "$(sha256sum $TBUILD/$REPO_NAME/Telegram/build/prepare/msvc.py | awk '{ print $1 }')" >> CACHE_KEY.txt
+          echo "$(sha256sum $TBUILD/$REPO_NAME/cmake/external/angle/qt.cmake | awk '{ print $1 }')" >> CACHE_KEY.txt
           echo "$SDK" >> CACHE_KEY.txt
           echo "CACHE_KEY=$(sha256sum CACHE_KEY.txt | awk '{ print $1 }')" >> $GITHUB_ENV
 
@@ -284,8 +294,8 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: ${{ env.TBUILD }}\ThirdParty
-          key: ${{ runner.os }}-third-party-${{ env.CACHE_KEY }}-${{ github.run_id }}
-          restore-keys: ${{ runner.os }}-third-party-${{ env.CACHE_KEY }}-
+          key: ${{ runner.os }}-third-party-v2-${{ env.CACHE_KEY }}-${{ github.run_id }}
+          restore-keys: ${{ runner.os }}-third-party-v2-${{ env.CACHE_KEY }}-
 
       - name: Libraries cache (Restore)
         uses: actions/cache/restore@v6
@@ -293,10 +303,11 @@ jobs:
           path: |
             ${{ env.LibrariesPath }}\*
             !${{ env.LibrariesPath }}\cache_keys
+            !${{ env.LibrariesPath }}\[qQ]t[_-]*
             ${{ env.LibrariesPath }}\cache_keys\*
             !${{ env.LibrariesPath }}\cache_keys\[qQ]t[_-]*
-          key: ${{ runner.os }}-libs-${{ env.CACHE_KEY }}-${{ github.run_id }}
-          restore-keys: ${{ runner.os }}-libs-${{ env.CACHE_KEY }}-
+          key: ${{ runner.os }}-libs-v2-${{ env.CACHE_KEY }}-${{ github.run_id }}
+          restore-keys: ${{ runner.os }}-libs-v2-${{ env.CACHE_KEY }}-
 
       - name: Qt cache (Restore)
         uses: actions/cache/restore@v6
@@ -304,8 +315,8 @@ jobs:
           path: |
             ${{ env.LibrariesPath }}\Qt*
             ${{ env.LibrariesPath }}\cache_keys\[qQ]t[_-]*
-          key: ${{ runner.os }}-qt-${{ env.CACHE_KEY }}-${{ github.run_id }}
-          restore-keys: ${{ runner.os }}-qt-${{ env.CACHE_KEY }}-
+          key: ${{ runner.os }}-qt-v2-${{ env.CACHE_KEY }}-${{ github.run_id }}
+          restore-keys: ${{ runner.os }}-qt-v2-${{ env.CACHE_KEY }}-
 
       - name: Heal stale cache keys
         shell: bash
@@ -322,8 +333,8 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: ${{ env.TBUILD }}\${{ env.REPO_NAME }}\out
-          key: ${{ runner.os }}-out-minsizerel-${{ env.CACHE_KEY }}-${{ github.run_id }}
-          restore-keys: ${{ runner.os }}-out-minsizerel-${{ env.CACHE_KEY }}-
+          key: ${{ runner.os }}-out-minsizerel-v2-${{ env.CACHE_KEY }}-${{ github.run_id }}
+          restore-keys: ${{ runner.os }}-out-minsizerel-v2-${{ env.CACHE_KEY }}-
 
       - name: Build Configuration
         shell: bash
@@ -372,6 +383,7 @@ jobs:
           > "%CFG_MARKER%" echo %CFG_FLAGS%
 
           :build
+          set CARGO_INCREMENTAL=0
           cmake --build ..\out --config MinSizeRel --parallel 2 || exit /b 1
 
       - name: Build tree cache (Save)
@@ -383,7 +395,7 @@ jobs:
         uses: actions/cache/save@v6
         with:
           path: ${{ env.TBUILD }}\${{ env.REPO_NAME }}\out
-          key: ${{ runner.os }}-out-minsizerel-${{ env.CACHE_KEY }}-${{ github.run_id }}
+          key: ${{ runner.os }}-out-minsizerel-v2-${{ env.CACHE_KEY }}-${{ github.run_id }}
 
 
       - name: Get tag name
@@ -422,22 +434,36 @@ jobs:
         if: env.UPLOAD_ARTIFACT == 'true'
         run: |
           cd %TBUILD%\%REPO_NAME%\out\MinSizeRel
+          if not exist modules\x64\TelegramWidgetHelper.exe (
+            echo Error: modules\x64\TelegramWidgetHelper.exe not found!
+            exit /b 1
+          )
           set "BETA_FLAG="
           if "%IS_BETA%"=="1" set "BETA_FLAG=-beta"
           if "${{ inputs.build_type }}"=="ci" set "BETA_FLAG=-beta"
-          Packer.exe -path fagram.exe -path Updater.exe -version %APP_VERSION% -target win64 %BETA_FLAG%
+          Packer.exe -path fagram.exe -path Updater.exe -path modules\x64\TelegramWidgetHelper.exe -version %APP_VERSION% -target win64 %BETA_FLAG%
 
       - name: Prepare artifacts
         if: env.UPLOAD_ARTIFACT == 'true'
         run: |
           cd %TBUILD%\%REPO_NAME%
           set OUT=%TBUILD%\%REPO_NAME%\out\MinSizeRel
+          if not exist %OUT%\modules\x64\TelegramWidgetHelper.exe (
+            echo Error: %OUT%\modules\x64\TelegramWidgetHelper.exe not found!
+            exit /b 1
+          )
           if not exist artifact mkdir artifact
+          mkdir artifact\modules\x64
           move %OUT%\fagram.exe artifact\
           move %OUT%\Updater.exe artifact\
+          copy %OUT%\modules\x64\TelegramWidgetHelper.exe artifact\modules\x64\
+          if exist %OUT%\modules\x64\d3d\d3dcompiler_47.dll (
+            mkdir artifact\modules\x64\d3d
+            copy %OUT%\modules\x64\d3d\d3dcompiler_47.dll artifact\modules\x64\d3d\
+          )
           copy Telegram\Resources\art\icon.ico artifact\
           cd artifact
-          7z a -tzip FAgram_Win-x64_%RELEASE_TAG%_portable.zip *.exe icon.ico
+          7z a -tzip FAgram_Win-x64_%RELEASE_TAG%_portable.zip *.exe icon.ico modules
 
       - name: Prepare OTA artifact
         if: env.UPLOAD_ARTIFACT == 'true'

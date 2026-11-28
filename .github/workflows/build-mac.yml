@@ -85,8 +85,8 @@ jobs:
           path: |
             Libraries
             ThirdParty
-          key: ${{ runner.os }}-libs-${{ hashFiles(format('{0}/{1}', env.REPO_NAME, env.PREPARE_PATH)) }}
-          restore-keys: ${{ runner.os }}-libs-
+          key: ${{ runner.os }}-libs-v2-${{ hashFiles(format('{0}/{1}', env.REPO_NAME, env.PREPARE_PATH), format('{0}/Telegram/build/qt_version.py', env.REPO_NAME)) }}
+          restore-keys: ${{ runner.os }}-libs-v2-
 
       - name: Install build tools
         if: steps.cache-libs.outputs.cache-hit != 'true'
@@ -105,6 +105,7 @@ jobs:
         env:
           MAKE_THREADS_CNT: -j3
           CMAKE_BUILD_PARALLEL_LEVEL: 3
+          CARGO_INCREMENTAL: 0
         run: |
           set -euo pipefail
           while true; do
@@ -167,8 +168,8 @@ jobs:
           path: |
             Libraries
             ThirdParty
-          key: ${{ runner.os }}-libs-${{ hashFiles(format('{0}/{1}', env.REPO_NAME, env.PREPARE_PATH)) }}
-          restore-keys: ${{ runner.os }}-libs-
+          key: ${{ runner.os }}-libs-v2-${{ hashFiles(format('{0}/{1}', env.REPO_NAME, env.PREPARE_PATH), format('{0}/Telegram/build/qt_version.py', env.REPO_NAME)) }}
+          restore-keys: ${{ runner.os }}-libs-v2-
 
       - name: Restore FAgram out dir cache
         id: cache-out
@@ -176,8 +177,8 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: ${{ env.REPO_NAME }}/out
-          key: ${{ runner.os }}-tdesktop-out-${{ github.run_id }}
-          restore-keys: ${{ runner.os }}-tdesktop-out-
+          key: ${{ runner.os }}-tdesktop-out-v2-${{ github.run_id }}
+          restore-keys: ${{ runner.os }}-tdesktop-out-v2-
 
       - name: Ensure beta version for CI build
         if: ${{ inputs.build_type == 'ci' }}
@@ -200,6 +201,7 @@ jobs:
         env:
           MAKE_THREADS_CNT: -j3
           CMAKE_BUILD_PARALLEL_LEVEL: 3
+          CARGO_INCREMENTAL: 0
         run: cmake --build ${{ env.REPO_NAME }}/out --config MinSizeRel --target Telegram
 
       - name: Save FAgram out dir cache
@@ -211,7 +213,7 @@ jobs:
         uses: actions/cache/save@v6
         with:
           path: ${{ env.REPO_NAME }}/out
-          key: ${{ runner.os }}-tdesktop-out-${{ github.run_id }}
+          key: ${{ runner.os }}-tdesktop-out-v2-${{ github.run_id }}
 
       - name: Read version info
         run: |
@@ -228,6 +230,10 @@ jobs:
             echo "Error: Packer or fagram.app not found"
             find ${{ env.REPO_NAME }}/out -type f -name 'Packer'
             find ${{ env.REPO_NAME }}/out -type d -name 'fagram.app'
+            exit 1
+          fi
+          if [ ! -f "$TELEGRAM/Contents/Helpers/TelegramWidgetHelper" ]; then
+            echo "Error: TelegramWidgetHelper not found in $TELEGRAM/Contents/Helpers/"
             exit 1
           fi
           chmod +x "$PACKER"

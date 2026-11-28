@@ -115,8 +115,8 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: ${{ env.CCACHE_DIR }}
-          key: ${{ runner.OS }}-tdesktop-${{ github.run_id }}
-          restore-keys: ${{ runner.OS }}-tdesktop-
+          key: ${{ runner.OS }}-tdesktop-v2-${{ github.run_id }}
+          restore-keys: ${{ runner.OS }}-tdesktop-v2-
 
       - name: Restore FAgram out dir cache
         id: cache-out
@@ -124,8 +124,8 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: out
-          key: ${{ runner.OS }}-tdesktop-out-${{ github.run_id }}
-          restore-keys: ${{ runner.OS }}-tdesktop-out-
+          key: ${{ runner.OS }}-tdesktop-out-v2-${{ github.run_id }}
+          restore-keys: ${{ runner.OS }}-tdesktop-out-v2-
 
       - name: Ensure beta version for CI build
         if: ${{ inputs.build_type == 'ci' }}
@@ -195,7 +195,7 @@ jobs:
         uses: actions/cache/save@v6
         with:
           path: out
-          key: ${{ runner.OS }}-tdesktop-out-${{ github.run_id }}
+          key: ${{ runner.OS }}-tdesktop-out-v2-${{ github.run_id }}
 
       - name: Read version info
         id: version
@@ -221,14 +221,25 @@ jobs:
           if [ "$IS_BETA" = "1" ] || [ "${{ inputs.build_type }}" = "ci" ]; then
             BETA_ARG="-beta"
           fi
+          WIDGET_HELPER="$(dirname "$TELEGRAM")/TelegramHelpers/TelegramWidgetHelper"
+          PACKER_PATHS="-path ./$TELEGRAM -path ./$UPDATER"
+          if [ -f "$WIDGET_HELPER" ]; then
+            PACKER_PATHS="$PACKER_PATHS -path ./$WIDGET_HELPER"
+          fi
           docker run --rm \
           -u $(id -u) \
           -v $PWD:/usr/src/tdesktop \
           $IMAGE_TAG \
-          /bin/bash -c "cd /usr/src/tdesktop && ./$PACKER -path ./$TELEGRAM -path ./$UPDATER -version $APP_VERSION $BETA_ARG"
+          /bin/bash -c "cd /usr/src/tdesktop && ./$PACKER $PACKER_PATHS -version $APP_VERSION $BETA_ARG"
 
       - name: Create Tar
         run: |
+          WIDGET_HELPER_INSTALLED=$(find out/install/usr -name TelegramWidgetHelper -type f | head -1)
+          if [ -z "$WIDGET_HELPER_INSTALLED" ]; then
+            echo "Error: TelegramWidgetHelper not found in out/install/usr!"
+            exit 1
+          fi
+          echo "Found installed widget helper: $WIDGET_HELPER_INSTALLED"
           cd out/install
           tar -I 'zstd -T0 --ultra -22' -cvf fagram-${{ env.TAGNAME }}.tar.zst usr
 

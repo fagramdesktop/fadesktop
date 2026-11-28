@@ -81,10 +81,21 @@ jobs:
           github-token: ${{ secrets.PAT || secrets.GITHUB_TOKEN }}
           run-id: ${{ inputs.run_id || github.run_id }}
 
+      - name: Verify TelegramWidgetHelper.exe
+        run: |
+          if not exist artifact\modules\x64\TelegramWidgetHelper.exe (
+            echo Error: artifact\modules\x64\TelegramWidgetHelper.exe not found!
+            exit /b 1
+          )
+
       - name: Download d3dcompiler_47.dll
         shell: powershell
         run: |
           $modulesDir = "artifact\modules\x64\d3d"
+          if (Test-Path "$modulesDir\d3dcompiler_47.dll") {
+            Write-Host "d3dcompiler_47.dll already present in build artifact"
+            exit 0
+          }
           New-Item -ItemType Directory -Force -Path $modulesDir
           
           # Download from NuGet package (official Microsoft source)
