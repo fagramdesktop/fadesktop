@@ -7,16 +7,17 @@ https://github.com/fagramdesktop/fadesktop/blob/dev/LEGAL
 */
 #include "main/main_session_settings.h"
 
-#include "chat_helpers/tabbed_selector.h"
-#include "ui/widgets/fields/input_field.h"
-#include "ui/chat/attach/attach_send_files_way.h"
-#include "window/section_widget.h"
-#include "support/support_common.h"
-#include "storage/serialize_common.h"
 #include "boxes/send_files_box.h"
+#include "chat_helpers/spellchecker_locale_ids.h"
+#include "chat_helpers/tabbed_selector.h"
 #include "core/application.h"
 #include "core/core_settings.h"
 #include "data/components/promo_suggestions.h"
+#include "storage/serialize_common.h"
+#include "support/support_common.h"
+#include "ui/chat/attach/attach_send_files_way.h"
+#include "ui/widgets/fields/input_field.h"
+#include "window/section_widget.h"
 
 namespace Main {
 namespace {
@@ -80,7 +81,12 @@ QByteArray SessionSettings::serialize() const {
 		+ (_ratedTranscriptions.size() * sizeof(quint64))
 		+ sizeof(qint32); // _unreviewed size
 	for (const auto &auth : _unreviewed) {
-		size += sizeof(quint64) + sizeof(qint32) + sizeof(qint32)
+		if (auth.botId) {
+			continue;
+		}
+		size += sizeof(quint64)
+			+ sizeof(qint32)
+			+ sizeof(qint32)
 			+ Serialize::stringSize(auth.device)
 			+ Serialize::stringSize(auth.location);
 	}
@@ -100,6 +106,17 @@ QByteArray SessionSettings::serialize() const {
 		+ Serialize::stringSize(_lastFmCustomApiKey.current())
 		+ sizeof(qint32); // _lastFmShowOnProfile
 	size += sizeof(qint32); // _stashHintShowsCount
+	size += sizeof(qint32);
+	for (const auto &auth : _unreviewed) {
+		if (auth.botId) {
+			size += sizeof(quint64)
+				+ sizeof(quint64)
+				+ sizeof(qint32)
+				+ Serialize::stringSize(auth.device)
+				+ Serialize::stringSize(auth.location)
+				+ Serialize::stringSize(auth.botName);
+		}
+	}
 
 	auto result = QByteArray();
 	result.reserve(size);
@@ -168,8 +185,14 @@ QByteArray SessionSettings::serialize() const {
 		for (const auto &transcriptionId : _ratedTranscriptions) {
 			stream << quint64(transcriptionId);
 		}
-		stream << qint32(_unreviewed.size());
+		const auto bots = ranges::count_if(_unreviewed, [](const auto &auth) {
+			return auth.botId != 0;
+		});
+		stream << qint32(_unreviewed.size() - bots);
 		for (const auto &auth : _unreviewed) {
+			if (auth.botId) {
+				continue;
+			}
 			stream
 				<< quint64(auth.hash)
 				<< qint32(auth.unconfirmed ? 1 : 0)
@@ -197,18 +220,33 @@ QByteArray SessionSettings::serialize() const {
 			<< _lastFmCustomApiKey.current()
 			<< qint32(_lastFmShowOnProfile.current() ? 1 : 0);
 		stream << qint32(_stashHintShowsCount);
+		stream << qint32(bots);
+		for (const auto &auth : _unreviewed) {
+			if (auth.botId) {
+				stream
+					<< quint64(auth.botId)
+					<< quint64(auth.botAccessHash)
+					<< qint32(auth.date)
+					<< auth.device
+					<< auth.location
+					<< auth.botName;
+			}
+		}
 	}
 
 	Ensures(result.size() == size);
 	return result;
 }
 
-void SessionSettings::addFromSerialized(const QByteArray &serialized) {
+void SessionSettings::addFromSerialized(
+		const QByteArray &serialized,
+		int writerVersion) {
 	if (serialized.isEmpty()) {
 		return;
 	}
 
 	auto &app = Core::App().settings();
+	const auto appColumns = app.windowColumns();
 
 	QDataStream stream(serialized);
 	stream.setVersion(QDataStream::Qt_5_1);
@@ -225,9 +263,9 @@ void SessionSettings::addFromSerialized(const QByteArray &serialized) {
 	base::flat_set<PeerId> groupEmojiSectionHidden;
 	qint32 appThirdSectionInfoEnabled = 0;
 	qint32 legacySmallDialogsList = 0;
-	float64 appDialogsWidthRatio = app.dialogsWidthRatio(false);
-	int appThirdColumnWidth = app.thirdColumnWidth();
-	int appThirdSectionExtendedBy = app.thirdSectionExtendedBy();
+	float64 appDialogsWidthRatio = appColumns.dialogsWithChatWidthRatio;
+	int appThirdColumnWidth = appColumns.thirdColumnWidth;
+	int appThirdSectionExtendedBy = appColumns.thirdSectionExtendedBy;
 	qint32 appSendFilesWay = app.sendFilesWay().serialize();
 	qint32 legacyCallsPeerToPeer = qint32(0);
 	qint32 appSendSubmitWay = static_cast<qint32>(app.sendSubmitWay());
@@ -775,6 +813,33 @@ void SessionSettings::addFromSerialized(const QByteArray &serialized) {
 	if (!stream.atEnd()) {
 		stream >> stashHintShowsCount;
 	}
+	if (!stream.atEnd()) {
+		auto count = qint32();
+		stream >> count;
+		if (count < 0 || count > stream.device()->bytesAvailable() / 32) {
+			LOG(("App Error: Bad unreviewed bots count in session settings"));
+			return;
+		}
+		for (auto i = 0; i != count; ++i) {
+			auto botId = quint64();
+			auto accessHash = quint64();
+			auto date = qint32();
+			auto auth = Data::UnreviewedAuth{ .unconfirmed = true };
+			stream
+				>> botId
+				>> accessHash
+				>> date
+				>> auth.device
+				>> auth.location
+				>> auth.botName;
+			auth.botId = botId;
+			auth.botAccessHash = accessHash;
+			auth.date = date;
+			if (botId) {
+				unreviewed.push_back(std::move(auth));
+			}
+		}
+	}
 	if (stream.status() != QDataStream::Ok) {
 		LOG(("App Error: "
 			"Bad data for SessionSettings::addFromSerialized()"));
@@ -872,6 +937,23 @@ void SessionSettings::addFromSerialized(const QByteArray &serialized) {
 		app.setSpellcheckerEnabled(appSpellcheckerEnabled == 1);
 		app.setVideoPlaybackSpeedSerialized(appVideoPlaybackSpeed);
 		app.setVideoPipGeometry(appVideoPipGeometry);
+		const auto local = Spellchecker::LocalIdScheme();
+		const auto scheme = Spellchecker::LangIdSchemeForAppVersion(
+			writerVersion);
+		if (scheme != local) {
+			auto converted = std::vector<int>();
+			for (const auto id : appDictionariesEnabled) {
+				const auto value = Spellchecker::ConvertLangId(
+					id,
+					scheme,
+					local);
+				if (!value || ranges::contains(converted, value)) {
+					continue;
+				}
+				converted.push_back(value);
+			}
+			appDictionariesEnabled = std::move(converted);
+		}
 		app.setDictionariesEnabled(std::move(appDictionariesEnabled));
 		app.setAutoDownloadDictionaries(appAutoDownloadDictionaries == 1);
 		app.setTabbedSelectorSectionEnabled(appTabbedSelectorSectionEnabled == 1);
@@ -889,7 +971,7 @@ void SessionSettings::addFromSerialized(const QByteArray &serialized) {
 		case RectPart::BottomRight: app.setFloatPlayerCorner(uncheckedCorner); break;
 		}
 		app.setThirdSectionInfoEnabled(appThirdSectionInfoEnabled);
-		app.updateDialogsWidthRatio(appDialogsWidthRatio, false);
+		app.updateDialogsWidthRatio(appDialogsWidthRatio);
 		app.setThirdColumnWidth(appThirdColumnWidth);
 		app.setThirdSectionExtendedBy(appThirdSectionExtendedBy);
 	}

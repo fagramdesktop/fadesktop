@@ -7,9 +7,9 @@ https://github.com/fagramdesktop/fadesktop/blob/dev/LEGAL
 */
 #pragma once
 
-#include "data/data_auto_download.h"
 #include "data/notify/data_peer_notify_settings.h"
 #include "data/data_authorization.h"
+#include "data/data_auto_download.h"
 #include "data/data_message_reaction_id.h"
 #include "ui/rect_part.h"
 
@@ -32,7 +32,7 @@ public:
 	SessionSettings();
 
 	[[nodiscard]] QByteArray serialize() const;
-	void addFromSerialized(const QByteArray &serialized);
+	void addFromSerialized(const QByteArray &serialized, int writerVersion);
 
 	void setSupportSwitch(Support::SwitchSettings value) {
 		_supportSwitch = value;

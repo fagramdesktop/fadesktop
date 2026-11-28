@@ -22,7 +22,8 @@ context, and repository as sufficient unless the request expressly requires
 unavailable exact bytes or content.
 
 Use the shared [project-context policy](../../../shared/project-context.md)
-for selective reading, task-specific context, and optional durable amendments.
+for selective reading and task-specific context. A task never edits its
+project's `project.md`.
 
 Use visual evidence in this order: explicit task facts; supplied inputs;
 adjacent current UI/code/styles and the pre-task baseline; repository history
@@ -41,7 +42,7 @@ TASK_DIR = AI_SLOT/tasks/TASK_ID
 WORK_DIR = TASK_DIR/work
 LOCAL_DIR = TASK_DIR/.local
 TASK_SPEC = TASK_DIR/task.md plus referenced TASK_DIR/input files
-PROJECT_FILE = AI_SLOT/projects/<project>/project.md, or none
+PROJECT_FILE = AI_SLOT/projects/<project>/project.md, or none for a legacy task without a project
 BASE_REF = refs/ai-tasks/TASK_ID/base
 GREEN_REF = refs/ai-tasks/TASK_ID/green
 RUN_REF = refs/ai-tasks/TASK_ID/run
@@ -65,7 +66,7 @@ out/Debug/Telegram.app/Contents/MacOS/Telegram
 
 MAX_ATTEMPTS = 4
 MAX_TEST_RUNS = 12 per test campaign
-MAX_TEST_CAMPAIGNS = 2 total: one normal and at most one focused recovery
+MAX_TEST_CAMPAIGNS = 2: one normal and one focused recovery; each further focused campaign needs a cap assessment naming an untried direct strategy
 COMPUTER_USE_POLICY = auto | overlay-only | required
 ```
 
@@ -128,9 +129,9 @@ Before planning or editing:
    stage is either replaced by an equally direct instrument or recorded under
    `Unverified:` with its expected exposure; never silently weaken the oracle.
    A selected check that must pass the account's two-step verification has
-   the `2svpassword.txt` fixture (`Telegram/SourceFiles/test/README.md`,
-   "Account fixture secrets") as a prerequisite. Gate its presence — existence
-   only, never its value — before Phase 4 editing and again before the
+   the `2svpassword.txt` fixture as a prerequisite (see
+   `Telegram/SourceFiles/test/docs/account-fixtures.md`). Gate its presence —
+   existence only, never its value — before Phase 4 editing and again before the
    evidence campaign. When it is absent, do not author, build, launch, or
    degrade the campaign around it and do not export the legs as coverage
    debt: publish the task-local `Block` at once — `Blocker-Type: test`,
@@ -177,7 +178,6 @@ Use tracked, resumable task artifacts:
 
 ```text
 work/context.md
-work/project-amendment.md      # optional narrow durable change for a project
 work/visual.md                 # layout tasks only
 work/plan.md
 work/split-proposal.md         # only when assessment rejects intrinsic scope
@@ -186,7 +186,8 @@ work/review1-<lens>.md         # all five standard lens applicability/reviews
 work/review1.md                # canonical first-review verdict
 work/review<R>-focused.md      # mandatory focused general re-review, R > 1
 work/review<R>-<specialist>.md # only specialists invalidated by the fix
-work/review-convergence<C>.md  # bounded loop disposition when needed
+work/review-convergence<C>.md  # loop diagnosis at a checkpoint or cycle
+work/requirement-check<K>.md   # self-contradiction check per 5 failed rounds
 work/test-design.md            # assessed evidence contract, reconciled after diff
 work/test.md
 work/test-cap-assessment-*.md  # independent focused-recovery decision at a campaign cap
@@ -218,9 +219,8 @@ session disappeared.
 Treat a compact subagent reply as a notification; the artifact and repository
 state are proof.
 
-Apply the shared policy on resume too: an old full project proposal is not a
-completion requirement or a replacement to promote. Revalidate any useful
-durable fact against the current task and source before proposing an amendment.
+Apply the shared policy on resume too: a legacy project proposal or amendment
+is not a completion requirement and is never applied.
 
 At each stable boundary record the current phase locally:
 
@@ -267,6 +267,10 @@ prompts, plus the host-specific orchestration rules.
   with the parent's concrete justification that the phase has no complexity.
   Apply the host mapping, including Claude's `opus` pin for `medium` or
   justified `high` work.
+- On Claude Code, assessment, every review, the requirement checks and the
+  convergence and campaign-cap assessments run as Codex CLI leaves unless the
+  invocation opted out; see the Claude adapter's review and assessment provider. Prompts,
+  artifacts, completion checks and verdict handling are unchanged.
 - Keep implementation units sequential unless the assessed plan proves
   disjoint write sets and capacity makes parallel edits safe.
 - Never duplicate the performer or an implementation unit with uncertain
@@ -294,10 +298,8 @@ Run sequentially:
    then `work/plan.md` with exact files, functions, ordered steps, bounded
    phases, owned write sets, adaptive review/evidence plans, the selected
    pre-review validation, and status checkboxes.
-   Use the same Phase 1 prompt for standalone, new-project, and follow-up work,
-   with the selected small overview and explicitly relevant references. A
-   useful durable change may warrant `work/project-amendment.md` under the
-   shared policy; its absence does not make the phase incomplete.
+   Use the same Phase 1 prompt for new and follow-up work, with the project's
+   paragraph and explicitly relevant references.
    The visual contract derives every dimension from request relationships,
    supplied images, font metrics, style tokens, sibling geometry, or a cited
    desktop analogue, with ordered calculations, tolerances, relationship
@@ -311,14 +313,19 @@ Run sequentially:
    duplication, edge cases, repository conventions, and phase sizing; weigh
    the approach against the closest repository precedent and its containment
    against the shared modules it touches, and reject over-engineering rather
-   than refining it. Before approving the plan, apply the intrinsic-scope gate:
-   if it contains several useful boundaries with separate acceptance or
-   evidence, stable dependency order, or materially different subsystems and
-   failure analysis, write `work/split-proposal.md`, record
-   `Scope: split-required`, and stop before source edits. Phase count and line
-   count are warning signals, not automatic decisions; the decisive question
-   is whether one fresh reviewer and one coherent evidence campaign can judge
-   the retained result. On layout tasks verify the visual contract's anchors
+   than refining it. [Keep it simple](../../../shared/keep-it-simple.md) is the
+   owner's rule for this judgement. The simplest design that fully does the
+   task wins. Structure, generality, options, checks or rare-case guarantees
+   beyond what the task and its shipped analogue need are over-engineering,
+   unless a never-happen outcome requires them.
+   Before approving the plan, apply the intrinsic-scope gate:
+   if one fresh reviewer and one coherent evidence campaign cannot judge the
+   retained result, because it spans materially different subsystems and
+   failure analysis, fixtures or platforms, write `work/split-proposal.md`
+   with two replacements by default, record `Scope: split-required`, and stop
+   before source edits. Several useful parts with their own acceptance, a
+   stable dependency order, phase count and line count are warning signals,
+   not automatic decisions: each extra task costs a whole campaign. On layout tasks verify the visual contract's anchors
    and derivation; on a fast-path plan verify the sizing itself. Require
    `Phases: <N>` and `Assessed: yes`, or a recorded `Fast-Path: rejected` /
    `Approach: rejected` outcome that reruns Phase 1 as a fresh leaf — an
@@ -328,12 +335,16 @@ Run sequentially:
    first exact implementation/evidence plan. It cannot create replacement tasks;
    the performer publishes the proposal as the task's `split-required` result,
    and the scheduler independently owns the deep split transaction. The same
-   result may be produced after source edits by the bounded convergence
+   result may be produced after source edits by the review convergence
    assessment when the retained implementation exposes several independently
    shippable/testable boundaries.
-3. **Implement.** Run one leaf per assessed plan phase. Before each edit,
-   update `work/owned-paths.txt`. A leaf edits only its owned paths and its
-   phase status; it does not commit.
+3. **Implement.** Before the first source edit, run the read-only probes from
+   `## Prerequisites` in `test-design.md`. When one fails, stop before
+   implementation with a recoverable hard stop naming the missing condition
+   and the human action that clears it, so no implementation time is spent on
+   evidence that cannot run. Then run one leaf per assessed plan phase. Before
+   each edit, update `work/owned-paths.txt`. A leaf edits only its owned paths
+   and its phase status; it does not commit.
 4. **Pre-review validation.** Run the assessed fast validation in the
    performer. App source normally builds the configured Debug Telegram target;
    isolated scripts, generators, libraries and harness code may use a focused
@@ -344,19 +355,22 @@ Run sequentially:
    build tree.
 5. **Review.** Run the adaptive review/fix loop from the phase prompts. Launch
    the first independent general reviewer and all five standard lens reviewers
-   against the task and complete diff without sharing findings. The general
-   reviewer examines every changed file in full; each lens either proves
-   `NOT_APPLICABLE` from the complete diff or performs its relevant focused
-   review. General synthesis confirms or drops findings, rejects unsupported
+   against the task and complete diff without sharing findings; a harness task
+   starts with the general reviewer alone (see [Harness tasks](#harness-tasks)).
+   The general reviewer examines every changed file in full; each lens either
+   proves `NOT_APPLICABLE` from the complete diff or performs its relevant
+   focused review. General synthesis confirms or drops findings, rejects unsupported
    bailouts, and writes the single `review1.md` the fix phase implements. Only
    material blocking findings cause a fix. After a fix, preserve every prior
    approval that the fix did not invalidate: run one focused general review of
    the fix and affected invariants, plus only the specialists that originated a
    repaired blocker or whose exact review question the fix changed. Presence of
    a broad surface is not enough to replay it. Reconcile only invalidated
-   evidence checks and rerun only affected validation. At the convergence
-   triggers below, stop the ordinary loop and obtain an explicit repair,
-   replan, or rescope disposition.
+   evidence checks and rerun only affected validation. The loop runs until
+   the reviewers agree; at the convergence checkpoints below an independent
+   assessor diagnoses it and continues, replans or rescopes it, and every
+   fifth verdict that needs changes a requirement check first asks whether
+   the task contradicts itself.
 6. **Normalize.** On native non-WSL Windows, normalize only task-owned source,
    header, style, localization, and build/config text to CRLF without BOM,
    preserving content and trailing-newline state, then rerun the selected
@@ -379,7 +393,9 @@ Run sequentially:
    optional `tasks/TASK_ID.md` source note), stages exactly those paths,
    writes and validates the exact three-line message, and with `--mark-green`
    moves the retained-implementation refs — replacing manual staging and the
-   separate `source-mark-green` call. An implementation bug creates the next
+   separate `source-mark-green` call. It then mirrors the new tip to the
+   checkout's `ai-<checkout-tag>` branch (see [Telegram commits](#telegram-commits)).
+   An implementation bug creates the next
    committed attempt through the same helper; keep the same `Task:` locator on
    every attempt. When assessment and general review prove the requested
    outcome was already present, leave the source checkout at `BASE_REF`, skip
@@ -390,8 +406,12 @@ Run sequentially:
 
 Every unfinished task follows one adaptive implementation path. Task size,
 repository location, and whether Telegram is eventually launched do not select
-a profile. Before editing, Phase 2 assessment records the task's actual failure
-surfaces and writes both of these contracts:
+a profile. The one exception is a code-health task of class Q0, Q1 or Q2,
+which runs the [mechanical lane](mechanical-lane.md): its class bounds the
+change to what a tool can prove. A [harness task](#harness-tasks) keeps this
+path, with its review scaled to code no user runs. Before editing, Phase 2
+assessment records the task's actual failure surfaces and writes both of these
+contracts:
 
 ```text
 Expected surfaces:
@@ -414,11 +434,114 @@ a recall checklist for their initial applicability scan. Assessment rejects
 ceremony as well as under-testing: it removes evidence checks that cannot be
 affected by the task.
 
+### Review scope
+
+Review judges this task's change, with the same revert test that bounds its
+evidence and its `Unverified:` line. Every reviewer, the synthesis, every
+focused re-review, every fix, every convergence assessment and every split
+applies it. A blocking finding must be one of:
+
+- **INTRODUCED** — the failure comes from code this task wrote, including
+  earlier fix rounds: on the base it does not happen, and no equivalent
+  existing caller of the same mechanism suffers it there.
+- **REQUESTED** — the behavior the task asks for is not achieved in a
+  scenario its acceptance names.
+
+Everything else is **PRE-EXISTING**, including:
+
+- a defect the change passes by, in the same file or function;
+- a defect of shared machinery that the change routes one more caller
+  through, when the base already shows that defect for an equivalent caller
+  (a sibling action, the same mechanism, the same input). Joining a
+  mechanism the way its existing clients use it inherits its known
+  behavior, not its debt;
+- a scenario that needs input no producer is known to send, unless the
+  change itself parses it.
+
+Acceptance wording about shared machinery ("without crashes", "no stale
+pointers", "no effect on another message") means no regression against the
+base. It never makes an existing defect of that machinery a requirement of
+this task.
+
+A pre-existing defect is still reported, under `## Pre-existing` with base
+evidence, and the performer lists the worthwhile ones as discovered
+follow-ups. A crash or data loss there is a follow-up with that severity.
+It never requests a fix, never counts toward a review verdict, and never
+enters a split replacement's acceptance. The exception is a change that
+materially widens exposure, such as turning a rare path into a common one,
+or reaching the defect through a path no base caller can take. That is
+INTRODUCED, and the finding must name the new trigger.
+
+The reason is the same as for evidence. The codebase is far larger than
+any task. A review that follows attention rather than the diff has no
+natural stopping point. Every repair past the boundary is new code that
+needs its own review, so the loop regrows from its own fixes.
+
+Severity follows [keep it simple](../../../shared/keep-it-simple.md), the
+owner's rule. An INTRODUCED finding in a rare order is blocking only when it
+reaches a never-happen outcome:
+- a crash or UB;
+- a logout;
+- irreversible loss of user data;
+- a security failure;
+- data that claims to be what it is not;
+- a state that never recovers by the next use, retry or restart;
+- a slower normal path.
+Rare orders include an interrupted operation, concurrent or reentrant calls,
+a crash window, a timing no user produces on purpose, and input no producer
+sends. Anything else is listed under `## Dropped` with how it heals. Needless
+machinery the task added is a valid finding, and its fix is deletion.
+
+New code has no base to compare against, so every one of its rare orders is
+INTRODUCED. Without this bar, each guarantee a plan promises becomes a review
+surface, and each fix that adds machinery creates the next round's findings.
+
+### Harness tasks
+
+A harness task changes test or workflow infrastructure, not the product. Every
+change it retains qualifies for the `[ai]` subject prefix under "Commits" in
+`AGENTS.md`: the permanent test harness in `Telegram/SourceFiles/test/` with
+the build lines that register its files, `.agents/`, `.claude/`, `.grok/`, and
+other AI testing infrastructure. No user runs this code; its users are the
+tests and agents that call it. Phase 1 records `Code: harness` or
+`Code: product` in the plan, and assessment checks that against the planned
+owned paths. When the work turns out to need a product change, the task
+becomes `Code: product`, and its next review round is the complete initial
+fanout over the whole diff.
+
+A harness task runs the same phases and the same review-to-agreement loop,
+scaled to what the code is for:
+
+- **Plan.** Build the smallest helper that gives the consumers it names
+  (tasks, tests, agents) correct results. Support for hypothetical callers,
+  misuse no consumer performs, framework edge cases no consumer reaches, and
+  defensive teardown for them stay out. Assessment rejects a plan whose
+  machinery is several times what those consumers need.
+- **Review.** The initial review is the general reviewer alone. It adds the
+  security lens when the diff deletes or overwrites files, starts processes, or
+  touches accounts, credentials or data outside the run's sandbox, and any
+  other lens or domain specialist only for a concrete risk it names. Focused
+  rounds follow the ordinary rules.
+- **Blocking bar.** A finding blocks only when the harness can give a consumer
+  a wrong result (a false pass or fail, a wrong reading), crash or hang a run,
+  damage anything outside the run's sandbox, change product behavior, or break
+  the build or a repository rule. Robustness against misuse no consumer
+  performs, teardown order in cases no consumer reaches, and polish are
+  non-blocking notes. Every review, synthesis, focused review and convergence
+  prompt of a harness task carries this bar (phase prompts, "Harness tasks").
+- **Models.** On Codex, the plan assessment, every review and synthesis, the
+  requirement checks, the convergence assessments and the evidence
+  assessments of a harness task run on `gpt-6.2-sol`
+  ([phase effort](../../../shared/phase-effort.md#review-models)).
+- **Evidence.** The harness self-test, or one consumer run, shows that the
+  helper gives its consumers what they need.
+
 ### Initial review fanout
 
 The initial review of a task **that produced a source diff** includes one
-independent **general** reviewer and all five standard lenses. Start them
-together when capacity permits; under a slot limit, keep the complete set
+independent **general** reviewer and all five standard lenses; a
+[harness task](#harness-tasks) starts with the general reviewer alone. Start
+them together when capacity permits; under a slot limit, keep the complete set
 queued and start the next lens as soon as a slot opens. The general reviewer
 and lenses do not read one another's findings.
 
@@ -444,8 +567,11 @@ ends where it began — with the code unchanged and the behaviour confirmed.
 
 The general reviewer reads every changed file in full and owns correctness,
 completeness, adjacent integration, unintended regressions, proportionality,
-repository conventions, and evidence adequacy. It cannot defer a concern to a
-specialist. This is the mandatory safety net.
+repository conventions, and evidence adequacy, all of the change under
+[review scope](#review-scope). It cannot defer a concern to a specialist.
+This is the mandatory safety net. Synthesis checks each blocking finding's
+attribution against the base, and moves a pre-existing one to
+`## Pre-existing`.
 
 Each lens first reads the task specification and complete task diff — every
 hunk, not necessarily every changed file in full — and chooses one result:
@@ -514,28 +640,118 @@ every lens that could describe it. It reads the complete task diff only when the
 made the previous review boundary unreliable, in which case it triggers the
 convergence assessment rather than silently restarting the initial review.
 
-Stop the ordinary fix loop and run a fresh independent convergence assessment
-when any of these holds:
+Review exists to make independent reviewers, often from different vendors,
+agree on the implementation. Fix and re-review until a round's canonical
+verdict has no blocking finding. A round count never ends the loop and never
+asks a human; never approve unresolved findings to end it, and never restart
+the broad initial review because rounds accumulate.
 
-- two canonical review verdicts have required changes;
-- blocker count or affected scope did not materially shrink after a fix;
-- a fix adds owned paths, a subsystem, a build/platform boundary, or a new
-  ownership, concurrency, persistence, or trust mechanism; or
+Instead of the next ordinary fix, run a fresh independent convergence
+assessment when any of these holds:
+
+- the fifth canonical review verdict requires changes, and afterwards the
+  checkpoint the previous assessment named;
+- a finding asks to undo an earlier fix or a recorded ruling, so the loop is
+  cycling instead of settling new findings;
+- a fix would grow the change into a subsystem or product boundary the
+  assessed plan did not include; or
 - the reviewer can no longer state which prior approvals remain valid.
 
-The assessor writes `review-convergence<C>.md` with exactly one disposition:
+The assessor first applies [review scope](#review-scope) to every open
+blocker and every earlier ruling. It checks each against the base, not
+against acceptance wording. A pre-existing finding is ruled out of the
+task. Fix code that exists only to repair such findings is itself out of
+scope. When earlier rounds added it, the disposition is `REPLAN_CURRENT`
+back to the last diff that holds only attributable work. Then the assessor
+reads the whole loop: which findings were new, which recur or reopen
+earlier ones, which fixes introduced the next round's defects, and whether
+the open set is narrowing. It writes `review-convergence<C>.md` with exactly
+one disposition:
 
-- `CONTINUE_FOCUSED` — one bounded fix list and at most one final focused
-  review round;
-- `REPLAN_CURRENT` — the task remains cohesive, but implementation returns to
-  an explicitly named validated boundary and a replacement plan before review;
-- `RESCOPE_REQUIRED` — the task contains independently testable product
-  boundaries; write or update `split-proposal.md` and stop automatic work; or
-- `HARD_STOP` — an exact unsafe or unavailable condition needs human action.
+- `CONTINUE` — convergence is real but slow, such as a mechanism with many
+  special cases where each round finds new, narrower defects and resolved
+  ones stay resolved. It lists the open blockers, any rulings, and the next
+  checkpoint: by default three more verdicts that require changes, at most
+  five. The ordinary loop resumes with no final-round limit.
+- `REPLAN_CURRENT` — the loop cycles, or each fix breaks the same mechanism,
+  so the mechanism is wrong. Implementation returns to an explicitly named
+  validated boundary and a replacement plan for that mechanism. The
+  replacement is simpler than what it replaces
+  ([keep it simple](../../../shared/keep-it-simple.md)). It rules
+  self-healing rare cases non-blocking and takes the shipped analogue's
+  shape. It never adds another layer to cover rare cases. The replanned
+  code gets a focused general review plus the lenses it touches, approvals
+  outside it carry forward, and the verdict count restarts.
+- `RESCOPE_REQUIRED` — the task's requested behavior contains independently
+  testable product boundaries; write or update `split-proposal.md` and stop
+  automatic work. Pre-existing findings never justify a split, and never
+  become a replacement's acceptance.
+- `HARD_STOP` — an exact unsafe or unavailable condition needs human action,
+  such as a fix that needs funded value, credentials or a server change. Slow
+  convergence, a round count or a hard design is never a hard stop. The task
+  publishes a `Block` naming that condition and is set aside for the owner;
+  the run continues with other work.
 
-If the allowed final focused round still has blocking findings, stop with the
-unapproved convergence artifact. Never approve unresolved findings and never
-start another broad review campaign merely because time remains.
+A ruling settles a question the loop keeps reopening: which of two
+conflicting findings holds, or what the task requires where it is silent. The
+assessor decides it from the task, project documents and the closest
+repository precedent, preferring existing behavior, and records both sides.
+Later fixes follow it and later reviewers receive it. A finding that
+contradicts a ruling is dropped unless it brings a concrete failure scenario
+the ruling did not weigh; such a finding triggers a fresh assessment.
+
+A later assessment reads every earlier one. It may choose `CONTINUE` again
+only when the loop progressed since the previous checkpoint: resolved findings
+stayed resolved and the open set narrowed or moved to new, narrower cases.
+Otherwise it chooses `REPLAN_CURRENT` or `RESCOPE_REQUIRED`. An older
+assessment that allowed only one final focused round reads as `CONTINUE` with
+the default checkpoint; its final round no longer stops the loop.
+
+### Requirement check
+
+A convergence ruling can only choose between readings of the task. When the
+task's requirements cannot all hold at once, every reading leaves a reviewer
+a valid finding and the loop cannot converge. So at every fifth canonical
+verdict that requires changes, counted over the whole loop and not restarted
+by a replan (the fifth, the tenth and so on), a fresh independent checker
+first asks whether the task contradicts itself.
+
+The checker reads the loop the convergence assessor reads and looks for two
+requirements that no implementation can meet together in a reachable case:
+fixes that satisfy one producing findings under the other, or rulings that
+switch between readings. A hard design, many special cases or a regrowing
+mechanism is not a contradiction. Finding one, it traces each side to its
+origin, as close to the start as the records reach:
+
+- the task's history in the queue checkout, back to the commit that created
+  `task.md`, and the routing, follow-up and consolidation commits that
+  changed it;
+- the receipt named by `inbox_receipt` in `state.yaml` and the owner's words
+  it quotes, and the inbox text in `inbox/backup/` of the checkout that routed
+  it, where it still exists;
+- the investigation, `project.md` and source-task records that the receipt
+  and the task cite, and owner decisions recorded since.
+
+Each side is either the owner's own words in the initial requirements, or an
+interpretation added later: by the routing or planner that drafted the task,
+a follow-up or consolidation, plan.md or decisions.md, a convergence ruling,
+or a reviewer's demand. It writes `requirement-check<K>.md` with one verdict:
+
+- `CONSISTENT` — no contradiction. The loop continues, and a convergence
+  assessment due at the same verdict runs as usual.
+- `RESOLVED` — at least one side is an interpretation. The checker decides
+  how the contradiction resolves, from the earliest statement of intent, then
+  the project and the closest repository precedent, preferring the simpler
+  mechanism when both serve that intent: which requirement gives way, what
+  the code does instead, and which task text, decisions and rulings this
+  supersedes. The performer records it in `decisions.md`, notes the override
+  in `result.md`, and runs a convergence assessment next even when none is
+  due; that assessment copies the resolution into its rulings unchanged.
+- `OWNER_QUESTION` — both sides are the owner's own words in the initial
+  requirements. The task publishes the same task-local `Block` as
+  `HARD_STOP`, giving the two quotes with their locations, why no reading
+  meets both, and the resolutions the owner would choose between. It is set
+  aside for the owner; the run continues with other work.
 
 ### Evidence selection
 
@@ -645,10 +861,30 @@ The performer owns commit boundaries. The workspace helper's `source-commit`
 command is the standard mechanism: it enforces this section's contract —
 every dirty path verified against the union of owned write sets, only explicit
 paths staged, never `git add -A`, the exact three-line message — in one
-deterministic call. Commit an intended submodule first, manually, only when
-its preflight was clean and all of its changes belong to this task, then stage
-the superproject pointer; the helper refuses dirty submodule pointers so an
-unintended one can never slip into an attempt.
+deterministic call. A task that moves a submodule pin commits inside the
+submodule first, by hand, only when its preflight was clean and all of its
+changes belong to this task. It names the submodule path itself, such as
+`Telegram/ThirdParty/widget-sandbox`, in `work/owned-paths.txt` and runs
+`source-commit` as for any other commit; staging the pin by hand is not
+needed. The helper records the submodule's checked-out commit with the other
+owned paths, then marks green and mirrors as usual. So that an unintended
+pointer can never slip into an attempt, it refuses, before staging anything, a
+moved pin the owned write set does not name exactly (an owned parent directory
+or a file inside does not name it) and a submodule with uncommitted changes,
+untracked files and moved or dirty nested submodules included.
+
+After every commit, `source-commit` force-pushes the checkout's `HEAD` to
+`refs/heads/ai-<checkout-tag>` on the `private` remote, for example
+`ai-pc-d-tdesktop`. That branch only mirrors the checkout's latest task commit,
+pre-approval attempts and fixes after testing included, so other checkouts can
+look at work in progress. Nobody works on it and it is never a lineage source:
+the checkout stays on whatever branch it has checked out, and the next commit
+from any branch overwrites the mirror. The push never recurses into submodules:
+a moved pin reaches the mirror, but the submodule commit it names does not. A
+checkout without a `private` remote skips the mirror. A failed or timed-out
+push only shows up in the helper's `mirror` result: it never fails the commit
+or blocks the task, so note it in the result `NOTES:` and continue. Do not push
+the mirror by hand, with a lease, or from any other point in the workflow.
 
 Every implementation or implementation-fix commit message is exactly:
 
@@ -716,12 +952,12 @@ Before an instrument runs, gate only its own prerequisites:
   account, safe path-scoped process control, and test harness;
 - a check that must pass the account's two-step verification needs the
   `2svpassword.txt` fixture, read at runtime through `Test::TwoStepPassword()`
-  (`Telegram/SourceFiles/test/README.md`, "Account fixture secrets"); its
+  (`Telegram/SourceFiles/test/docs/account-fixtures.md`); its
   absence is the task blocker of Phase 3 step 5, never a degraded run, and
   the value never enters overlay code, artifacts, logs, or prompts;
 - a check that the task declares needs the funded golden wallet needs the
   `test_gram_account.txt` fixture, read at runtime through
-  `Test::GramAccount()` (same README section): the file present, the served
+  `Test::GramAccount()` (same account-fixtures guide): the file present, the served
   `walletState.address` equal to the file's at campaign start (a mismatch
   FAILS the run, never `/wallet_reset`), and the balance covering every
   planned live leg plus a margin before any spend — a missing file or a
@@ -733,11 +969,13 @@ Before an instrument runs, gate only its own prerequisites:
 - another platform's unavailable toolchain is recorded as an exact
   `Unverified:` exposure, not simulated by an unrelated local command.
 
-When a Telegram overlay or app launch is selected, read
-`Telegram/SourceFiles/test/README.md` completely and then the chosen helper
-headers. Read `references/computer-use-testing.md` when selecting or operating
-a UI driver. Retain all shared task-derived oracle, layout measurement,
-watchdog, crash/assertion, hang, account, and evidence rules, with these
+When a Telegram overlay or app launch is selected, read the short
+`Telegram/SourceFiles/test/README.md`, then the task-relevant references it
+links and the chosen helper headers. Do not load the whole helper catalog or
+diagnostic history; required fixture and instrument prerequisites still apply.
+For permanent helper changes, follow `test/docs/adding-helpers.md`.
+Read `references/computer-use-testing.md` when selecting or operating a UI
+driver. Retain all shared task-derived oracle, layout measurement, watchdog, crash/assertion, hang, account, and evidence rules, with these
 external-task adaptations:
 
 - Prefer an overlay in
@@ -799,11 +1037,12 @@ For every instrument, assessment returns exactly one of:
 A `TEST_FLAW` recovery must remove an assumption or move closer to the changed
 surface. Do not repeat the same command, fixture, or overlay wording. The normal
 campaign cap is an assessment checkpoint: carry prior passes, isolate unmet
-checks, and choose at most one focused recovery campaign or document recovery
-exhaustion. A focused campaign that does not converge stops automatic work with
-an exact recoverable hard stop; it never starts a third campaign or converts the
-cap into approval/Block. An `IMPL_BUG` fix creates a new retained attempt, uses the same
-focused general/invalidated-specialist review and convergence triggers as the
+checks, and choose a focused recovery campaign or document recovery
+exhaustion. A focused campaign that does not converge goes to the final
+assessment in `.agents/shared/test-loop.md`, which names an untried direct
+strategy for one more campaign or records recovery exhaustion; it never waits
+for the owner and never converts the cap itself into approval or a Block. An `IMPL_BUG` fix creates a new retained attempt, uses the same
+focused general/invalidated-specialist review and convergence checkpoints as the
 pre-commit loop, and reruns only invalidated checks. It never restarts the
 initial complete-diff review simply because the attempt number changed.
 
@@ -833,6 +1072,68 @@ implementation. Require current task base/run refs, keep the owned diff and any
 green commit in place, and inventory every owned path in `work/owned-paths.txt`.
 The publication helper seals that work in `work/carried-work.json`; the later
 split transaction rechecks the seal before assigning an implementation carrier.
+
+### Project branches
+
+Every task belongs to a project, and every project is performed on the branch
+named by its slug, in tdesktop and in each top-level submodule the project
+changes; several checkouts may work on one project at once. The scheduler, or
+`perform-task` itself, ran `project-switch` before the task started, so the
+checkout is already on that branch. When that switch rebased the branch onto
+a new base (`base_refresh`, or `Rebased onto:` from the scheduler), the
+first Debug build after Phase 1 may expose breakage the rebase brought in:
+fix it in its own commit, with this task's trailer and a plain
+`Fix build after rebasing onto <base>.`-style subject, before the task's own
+changes. A nested submodule's commit must already
+be on one of its remote branches; `project-push` refuses otherwise. Every
+approval pushes: before publishing a task's `Approve` (a legacy task without a
+project skips these steps):
+
+1. Run `workspace.py project-sync --task <TASK_ID>`, adding
+   `--onto <remote>/<branch>` when the scheduler passed `Base:` for this task.
+   It fetches `private`, replays only this task's own commits onto
+   `private/<slug>`, rebases the task's submodule commits onto each
+   submodule's `<slug>` branch and rewrites their pins, and refreshes
+   `BASE_REF`, `GREEN_REF` and `RUN_REF`. With `--onto` it then rebases the
+   whole project branch onto that base, its submodule commits onto the
+   commits the base pins. A replay conflict leaves the checkout as it was;
+   resolve it by reading both sides' intent, as the `/rebase` skill does,
+   then run `project-sync` again.
+2. When it reports `build_required`, build Debug. Nothing is rebuilt
+   otherwise. A failure in the project's own code is fixed by amending the
+   commit that introduced it: this task's commits after an ordinary sync, any
+   project commit after a base rebase. Use `git commit --fixup` and a
+   non-interactive autosquash rebase, then `source-begin` to refresh the
+   task refs. A failure in the base's own code, which does not build by
+   itself, is fixed in one new commit with a plain `Fix build.`-style subject
+   that touches only files no project commit changes; run `source-begin` so
+   the task refs include it, then
+   `project-sync --onto <base> --base-fix <commit>`, which moves it first on
+   the branch, directly on the base, and reports it as `base_fix`. When a sync
+   reports `rewrite_discarded`, another checkout published first and the base
+   rebase was undone: redo it with `--onto`, and redo its build fixes.
+3. Run `workspace.py project-push --task <TASK_ID>`, with `--rewritten` after
+   a base rebase, and `--base-fix <base_fix> --base <remote>/<branch>` when a
+   base fix exists: that fix is fast-forwarded onto the base branch first.
+   Submodule branches are pushed before tdesktop. A submodule project
+   branch left from an earlier cycle, whose every commit the pin already
+   carries under another hash, is rebased onto the pin, which drops them:
+   the push moves it to the pin under a lease, and a sync builds on the pin
+   instead of it. After a base rebase the
+   new submodule commits go first to this checkout's own staging branch
+   `_staging/<slug>/<checkout-tag>`, so every pin is fetchable, then tdesktop
+   moves under its lease, then the submodule project branches; if one of
+   those fails, rerun `project-push` until it completes. A rejected push
+   means another checkout published first: go back to step 1.
+4. Only then run `finish`.
+
+A task that is set aside with `Block` publishes nothing to the
+project branch. After its `Block` is published, keep each changed
+submodule's pinned commit with
+`git -C <submodule> update-ref refs/ai-tasks/<TASK_ID>/green <pin>`, then
+reset the branch to `BASE_REF` (`GREEN_REF` keeps the tdesktop commits) and
+update the submodules, so the next task starts clean. A retry first replays `BASE_REF..GREEN_REF` onto the
+current tip with `git cherry-pick`, then runs `source-begin`.
 
 Write `work/result.md` with exactly one value for every field:
 
@@ -872,29 +1173,7 @@ name its paths under `Touched:` when owned source work exists; otherwise use
 `Checkout: source-state-retained` and does not require a test report, because
 each replacement receives its own complete review and evidence campaign.
 
-For approved project work with a still-useful amendment, apply the shared
-policy immediately before final AI publication:
-
-1. Require a clean canonical AI main worktree. When `origin` exists, fetch it
-   there and fast-forward its `master` to `origin/master`. Read the latest
-   canonical target section and reconcile the proposed fact with it.
-2. Author only the task's narrow edit in its own
-   `AI_SLOT/projects/<project>/project.md`, validated against those fresh
-   canonical facts. Keep unrelated slot text unchanged; the final rebase
-   brings in independent canonical edits. Never copy the fresh whole file
-   into a stale slot and replay those edits as this task's change. Skip a
-   redundant or unsupported amendment. If section changes prevent a safe
-   task-only edit, retain the proposal task-locally and finish without the
-   optional amendment unless the conflict invalidates task correctness. Do not
-   sync, rebase, stash, or copy other files into the dirty task slot.
-3. Use ordinary `finish` below. It commits the task artifacts and optional
-   own-project file before fetching/rebasing the now-clean slot. Its existing
-   rebase handles later independent edits; preserve the final commit and stop
-   on a semantic conflict. Do not broaden its path scope to indexes, other
-   projects, or reference files.
-
-Without an amendment, publish the task normally. Blocked and split-required
-results must leave shared project files unchanged; proposals remain task-local.
+Every result leaves shared project files unchanged.
 
 Publish final AI state only after the Telegram commit and result are final:
 
@@ -1033,12 +1312,22 @@ delays finishing the work actually in hand.
 - A test campaign cap is not a clean blocked attempt. Preserve the overlay and
   evidence and run the cap assessment. The normal campaign may authorize one
   focused campaign; the focused campaign boundary either proves recovery
-  exhaustion or returns a recoverable hard stop instead of looping. The
+  exhaustion or goes to a fresh convergence assessment instead of looping;
+  it never waits for the owner. The
   publication helper rejects a test block whose report still says `TEST_FLAW`,
   cites the run cap, or lacks the required recovery-exhaustion record.
-- A Windows file-lock build error follows the shared bounded exact-checkout
-  recovery. Only exhaustion or an unsafe/non-owned holder stops the run and
-  asks the human; the task remains `in-progress`.
+- Every failed Windows Debug build of the task's tree (pre-review and final
+  validation, `project-sync` and rebase builds, evidence and overlay builds)
+  follows the shared bounded exact-checkout recovery before the next build:
+  its failed compile objects always, and a file lock with its delayed retries.
+  Only its exhausted, unresolved or unsafe outcome stops the run; the task
+  remains `in-progress`.
+- Never ask the owner during a `continue` run. Decide, record the decision in
+  `work/decisions.md`, and continue. The only global stops are a server scheme
+  mismatch and a missing golden test account; unexplained dirty source that
+  appears during the run goes to `workspace.py wip-save` instead. Uncommitted
+  source of unknown origin found before the task starts is the owner's
+  question, asked by whoever starts the task.
 - A locked macOS session and the resulting unavailable Computer Use driver
   never stop or block the task; continue with the complete in-binary overlay
   flow.

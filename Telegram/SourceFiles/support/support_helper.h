@@ -8,8 +8,8 @@ https://github.com/fagramdesktop/fadesktop/blob/dev/LEGAL
 #pragma once
 
 #include "base/timer.h"
-#include "support/support_templates.h"
 #include "mtproto/sender.h"
+#include "support/support_templates.h"
 
 class History;
 

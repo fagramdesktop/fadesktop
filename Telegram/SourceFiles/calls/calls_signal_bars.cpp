@@ -9,6 +9,7 @@ https://github.com/fagramdesktop/fadesktop/blob/dev/LEGAL
 
 #include "calls/calls_call.h"
 #include "ui/painter.h"
+
 #include "styles/style_calls.h"
 
 namespace Calls {

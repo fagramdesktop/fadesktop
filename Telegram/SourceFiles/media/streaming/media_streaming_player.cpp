@@ -7,13 +7,13 @@ https://github.com/fagramdesktop/fadesktop/blob/dev/LEGAL
 */
 #include "media/streaming/media_streaming_player.h"
 
+#include "data/data_document.h" // for DocumentData::duration()
+#include "media/audio/media_audio.h" // for SupportsSpeedControl()
+#include "media/streaming/media_streaming_audio_track.h"
 #include "media/streaming/media_streaming_file.h"
 #include "media/streaming/media_streaming_loader.h"
-#include "media/streaming/media_streaming_audio_track.h"
 #include "media/streaming/media_streaming_video_track.h"
-#include "media/audio/media_audio.h" // for SupportsSpeedControl()
 #include "media/media_common.h"
-#include "data/data_document.h" // for DocumentData::duration()
 
 namespace Media {
 namespace Streaming {
@@ -99,7 +99,8 @@ void Player::checkNextFrameRender() {
 	const auto now = crl::now();
 	if (now < _nextFrameTime) {
 		if (!_renderFrameTimer.isActive()) {
-			_renderFrameTimer.callOnce(_nextFrameTime - now);
+			_renderFrameTimer.callOnce(
+				std::min(_nextFrameTime - now, kDurationMax - 1));
 		}
 	} else {
 		_renderFrameTimer.cancel();
@@ -539,7 +540,7 @@ void Player::play(const PlaybackOptions &options) {
 
 	const auto previous = getCurrentReceivedTill(computeTotalDuration());
 
-	stop(true);
+	stop(!finished());
 	_lastFailure = std::nullopt;
 
 	savePreviousReceivedTill(options, previous);

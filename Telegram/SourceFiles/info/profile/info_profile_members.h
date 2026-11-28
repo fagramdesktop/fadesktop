@@ -7,8 +7,8 @@ https://github.com/fagramdesktop/fadesktop/blob/dev/LEGAL
 */
 #pragma once
 
-#include "ui/rp_widget.h"
 #include "boxes/peer_list_box.h"
+#include "ui/rp_widget.h"
 
 class ParticipantsBoxController;
 

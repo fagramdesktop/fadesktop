@@ -7,19 +7,19 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #pragma once
 
-#include "base/unique_qptr.h"
 #include "base/flat_map.h"
+#include "base/unique_qptr.h"
 #include "iv/editor/iv_editor_button_box.h"
 #include "iv/editor/iv_editor_clipboard_import.h"
 #include "iv/editor/iv_editor_insert_suggestions.h"
 #include "iv/editor/iv_editor_state.h"
 #include "iv/markdown/iv_markdown_article.h"
+#include "rpl/lifetime.h"
 #include "ui/style/style_core_types.h"
 #include "ui/widgets/fields/input_field.h"
 #include "ui/widgets/tooltip.h"
 #include "ui/dragging_scroll_manager.h"
 #include "ui/rp_widget.h"
-#include "rpl/lifetime.h"
 
 #include <rpl/event_stream.h>
 
@@ -132,12 +132,10 @@ public:
 
 	void activateInitialNode();
 	void activateInitialNodeAtEnd();
-	void activateSegment(int segmentIndex, int cursorOffset);
 	[[nodiscard]] State::ApplyResult commitInlineField();
 	[[nodiscard]] State::ApplyResult commitInlineFieldForClose();
 	[[nodiscard]] bool closeSearch();
 	void refreshPreparedContent();
-	void refreshPreparedLeafAtActiveSource();
 	void applyExternalRichPageMutation(Fn<bool(RichPage&)> mutation);
 	void syncInlineFieldGeometry();
 	[[nodiscard]] bool canInsertListAtCaret() const;
@@ -158,14 +156,10 @@ public:
 		std::shared_ptr<const RichPage> page);
 	[[nodiscard]] TextWithEntities textSpanForCurrentSelection();
 	void replaceCurrentSelectionWithText(TextWithEntities text);
-	void pastePreparedBlock(
-		RichPage::Block block,
-		PreparedMediaPasteTarget target);
 	void pastePreparedBlocks(
 		std::vector<RichPage::Block> blocks,
 		PreparedMediaPasteTarget target);
 	void groupBlocksIntoGroup(State::BlockPath anchor, int insertedCount);
-	void insertHeading1();
 	void insertBlockquote();
 	void insertEmoji(EmojiPtr emoji);
 	void insertCustomEmoji(not_null<DocumentData*> document);
@@ -594,7 +588,6 @@ private:
 		Fn<void()> afterRefresh);
 	bool showLastLimitToast();
 	void hideInlineField();
-	void acceptInlineField();
 	void hideInlineFieldAndRefresh();
 	void toggleSearch();
 	void createSearchController();
@@ -686,6 +679,7 @@ private:
 		const BlocksImportResult &imported,
 		not_null<const QMimeData*> data) const
 	-> std::optional<BlocksImportResult>;
+	void confirmImportedLocalMedia(BlocksImportResult &&imported);
 	void resolveImportedLocalMedia(BlocksImportResult &&imported);
 	[[nodiscard]] bool handleIvClipboardMime(
 		not_null<const QMimeData*> data,
@@ -780,6 +774,11 @@ private:
 		const State::LeafPath &leaf,
 		State::FieldMode mode,
 		const InlineFieldStyleKey &styleKey);
+	void restoreInlineFieldAfterMutation(
+		const std::optional<State::LeafPath> &restoreLeaf,
+		const std::optional<InlineFieldStyleKey> &restoreStyleKey,
+		State::FieldMode restoreMode,
+		const std::optional<HistoryLeafSelection> &restoreSelection);
 	void pruneRetainedLeafFields();
 	void removeRetainedLeafFieldsAfter(int historyIndex);
 	void moveRetainedLeafFields(

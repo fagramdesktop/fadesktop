@@ -7,8 +7,8 @@ https://github.com/fagramdesktop/fadesktop/blob/dev/LEGAL
 */
 #pragma once
 
-#include "mtproto/mtproto_auth_key.h"
 #include "base/bytes.h"
+#include "mtproto/mtproto_auth_key.h"
 
 #include <QtCore/QDataStream>
 

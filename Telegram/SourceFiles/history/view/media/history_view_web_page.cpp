@@ -7,14 +7,12 @@ https://github.com/fagramdesktop/fadesktop/blob/dev/LEGAL
 */
 #include "history/view/media/history_view_web_page.h"
 
+#include "base/qt/qt_key_modifiers.h"
 #include "base/unixtime.h"
 #include "core/application.h"
-#include "countries/countries_instance.h"
-#include "base/qt/qt_key_modifiers.h"
-#include "window/window_session_controller.h"
-#include "iv/iv_instance.h"
 #include "core/click_handler_types.h"
 #include "core/ui_integration.h"
+#include "countries/countries_instance.h"
 #include "data/components/sponsored_messages.h"
 #include "data/data_file_click_handler.h"
 #include "data/data_photo_media.h"
@@ -30,17 +28,20 @@ https://github.com/fagramdesktop/fadesktop/blob/dev/LEGAL
 #include "history/history.h"
 #include "history/history_item_components.h"
 #include "history/history_item_helpers.h"
+#include "iv/iv_instance.h"
 #include "lang/lang_keys.h"
 #include "main/main_session.h"
 #include "menu/menu_sponsored.h"
 #include "ui/chat/chat_style.h"
-#include "ui/painter.h"
-#include "ui/rect.h"
-#include "ui/power_saving.h"
 #include "ui/text/format_values.h"
 #include "ui/text/text_options.h"
 #include "ui/text/text_utilities.h"
 #include "ui/toast/toast.h"
+#include "ui/painter.h"
+#include "ui/power_saving.h"
+#include "ui/rect.h"
+#include "window/window_session_controller.h"
+
 #include "styles/style_chat.h"
 
 namespace HistoryView {
@@ -191,8 +192,6 @@ constexpr auto kLogEntryPreviewLines = 2;
 		? tr::lng_view_button_voice_chat_channel(tr::now)
 		: (type == WebPageType::ConferenceCall)
 		? tr::lng_view_button_call(tr::now)
-		: (type == WebPageType::Bot)
-		? tr::lng_view_button_bot(tr::now)
 		: (type == WebPageType::User)
 		? tr::lng_view_button_user(tr::now)
 		: (type == WebPageType::BotApp)
@@ -209,6 +208,8 @@ constexpr auto kLogEntryPreviewLines = 2;
 		? tr::lng_view_button_collection(tr::now)
 		: (type == WebPageType::NewBot)
 		? tr::lng_view_button_newbot(tr::now)
+		: (type == WebPageType::BotInvite)
+		? tr::lng_view_button_botinvite(tr::now)
 		: (type == WebPageType::Auction)
 		? ((page->auction
 			&& page->auction->endDate
@@ -239,7 +240,6 @@ constexpr auto kLogEntryPreviewLines = 2;
 		|| (type == WebPageType::ChannelBoost)
 		|| (type == WebPageType::ChannelWithRequest)
 		|| (type == WebPageType::Giftcode)
-		// || (type == WebPageType::Bot)
 		|| (type == WebPageType::User)
 		|| (type == WebPageType::VoiceChat)
 		|| (type == WebPageType::Livestream)
@@ -258,7 +258,8 @@ constexpr auto kLogEntryPreviewLines = 2;
 		|| (type == WebPageType::GiftCollection)
 		|| (type == WebPageType::ComposeAiTone)
 		|| (type == WebPageType::Auction)
-		|| (type == WebPageType::NewBot);
+		|| (type == WebPageType::NewBot)
+		|| (type == WebPageType::BotInvite);
 }
 
 } // namespace
@@ -693,7 +694,7 @@ QSize WebPage::countOptimalSize() {
 	const auto articleMinHeight = siteNameHeight
 		+ titleMinHeight
 		+ descriptionMinHeight;
-	const auto articlePhotoMaxWidth = _asArticle
+	const auto articlePhotoMaxWidth = asArticle()
 		? (st::webPagePhotoDelta
 			+ std::max(
 				ArticleThumbWidth(_data->photo, articleMinHeight),
@@ -1786,7 +1787,9 @@ bool WebPage::toggleSelectionByHandlerClick(const ClickHandlerPtr &p) const {
 	return _attach && _attach->toggleSelectionByHandlerClick(p);
 }
 
-bool WebPage::allowTextSelectionByHandler(const ClickHandlerPtr &p) const {
+bool WebPage::allowTextSelectionByHandler(
+		const ClickHandlerPtr &p,
+		bool fromTouch) const {
 	return (p == _openl);
 }
 

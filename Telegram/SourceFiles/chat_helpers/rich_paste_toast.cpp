@@ -16,11 +16,12 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "iv/iv_rich_page.h"
 #include "lang/lang_keys.h"
 #include "main/main_session.h"
-#include "window/window_session_controller.h"
 #include "ui/text/text_utilities.h"
 #include "ui/toast/toast.h"
 #include "ui/toast/toast_widget.h"
 #include "ui/widgets/buttons.h"
+#include "window/window_session_controller.h"
+
 #include "styles/style_chat.h"
 #include "styles/style_chat_helpers.h"
 
@@ -92,9 +93,19 @@ TextWithTags TextWithTagsReplaced(
 }
 
 std::shared_ptr<QMimeData> CloneMimeData(not_null<const QMimeData*> data) {
+	// Fetching other native formats may crash Qt's Windows clipboard reader.
+	static const auto kFormats = std::array{
+		Iv::Editor::ClipboardMimeType(),
+		u"text/html"_q,
+		u"text/plain"_q,
+		u"text/plain;charset=utf-8"_q,
+		u"text/uri-list"_q,
+	};
 	auto result = std::make_shared<QMimeData>();
 	for (const auto &format : data->formats()) {
-		result->setData(format, data->data(format));
+		if (ranges::contains(kFormats, format)) {
+			result->setData(format, data->data(format));
+		}
 	}
 	return result;
 }

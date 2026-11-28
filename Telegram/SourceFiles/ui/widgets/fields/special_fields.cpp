@@ -7,8 +7,9 @@ https://github.com/fagramdesktop/fadesktop/blob/dev/LEGAL
 */
 #include "ui/widgets/fields/special_fields.h"
 
-#include "lang/lang_keys.h"
 #include "countries/countries_instance.h" // Countries::ValidPhoneCode
+#include "lang/lang_keys.h"
+
 #include "styles/style_widgets.h"
 
 #include <QtCore/QRegularExpression>

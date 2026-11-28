@@ -1058,7 +1058,7 @@ void DeleteContactNote(
 
 namespace FA::Ui {
 
-::Info::Profile::Section MakeLastFmCard(
+::Ui::VerticalBlocks::Part MakeLastFmCard(
 		not_null<::Info::Controller*> controller,
 		not_null<UserData*> user,
 		not_null<::Ui::VerticalLayout*> parent) {
@@ -1146,7 +1146,7 @@ namespace FA::Ui {
 	};
 }
 
-::Info::Profile::Section MakeProfileInfo(
+::Ui::VerticalBlocks::Part MakeProfileInfo(
 		not_null<::Info::Controller*> controller,
 		not_null<PeerData*> peer,
 		const Data::ForumTopic *topic,
@@ -1744,7 +1744,7 @@ namespace FA::Ui {
 	raw->toggleOn(tracker.atLeastOneShownValue());
 	raw->finishAnimating();
 
-	return ::Info::Profile::Section{
+	return ::Ui::VerticalBlocks::Part{
 		.widget = std::move(wrap),
 		.shown = raw->toggledValue(),
 	};

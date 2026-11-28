@@ -8,16 +8,17 @@ https://github.com/fagramdesktop/fadesktop/blob/dev/LEGAL
 #include "ui/effects/premium_top_bar.h"
 
 #include "lottie/lottie_icon.h"
-#include "ui/color_contrast.h"
-#include "ui/painter.h"
+#include "ui/effects/premium_coin.h"
+#include "ui/effects/premium_diamond.h"
 #include "ui/effects/premium_graphics.h"
 #include "ui/effects/premium_star.h"
 #include "ui/effects/premium_star_particles.h"
-#include "ui/effects/premium_diamond.h"
-#include "ui/effects/premium_coin.h"
 #include "ui/widgets/labels.h"
 #include "ui/wrap/fade_wrap.h"
+#include "ui/color_contrast.h"
+#include "ui/painter.h"
 #include "ui/rect.h"
+
 #include "styles/style_layers.h"
 #include "styles/style_premium.h"
 
@@ -140,15 +141,6 @@ TopBar::TopBar(
 		_star3d->flungStrength() | rpl::on_next([=](float64 strength) {
 			_particles3d->fling(strength);
 		}, lifetime());
-		if (descriptor.showFinished) {
-			std::move(
-				descriptor.showFinished
-			) | rpl::on_next([=] {
-				if (_star3d) {
-					_star3d->startEnter();
-				}
-			}, lifetime());
-		}
 	} else if (descriptor.use3dDiamond && Diamond::Supported()) {
 		_diamond3d = CreateChild<Diamond>(this);
 		_particles3d = std::make_unique<StarParticles>([=](
@@ -166,6 +158,17 @@ TopBar::TopBar(
 		});
 		_coin3d->flungStrength() | rpl::on_next([=](float64 strength) {
 			_particles3d->fling(strength);
+		}, lifetime());
+	}
+	if (descriptor.showFinished && (_star3d || _diamond3d)) {
+		std::move(
+			descriptor.showFinished
+		) | rpl::on_next([=] {
+			if (_star3d) {
+				_star3d->startEnter();
+			} else if (_diamond3d) {
+				_diamond3d->startEnter();
+			}
 		}, lifetime());
 	}
 

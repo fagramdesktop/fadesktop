@@ -7,28 +7,87 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "info/profile/info_profile_music_button.h"
 
-#include "ui/color_contrast.h"
 #include "ui/effects/animation_value.h"
-#include "ui/effects/ripple_animation.h"
-#include "ui/text/text_utilities.h"
+#include "ui/color_contrast.h"
 #include "ui/painter.h"
-#include "ui/rect.h"
 #include "ui/ui_utility.h"
-#include "styles/style_chat.h"
+
 #include "styles/style_info.h"
-#include "styles/style_settings.h"
+#include "styles/style_info_profile_top_bar.h"
 
 namespace Info::Profile {
+namespace {
 
-MusicButton::MusicButton(
-	QWidget *parent,
-	MusicButtonData data,
-	Fn<void()> handler)
-: RippleButton(parent, st::infoMusicButtonRipple)
-, _noteSymbol(u"\u266B"_q + QChar(' '))
-, _noteWidth(st::normalFont->width(_noteSymbol)) {
-	updateData(std::move(data));
-	setClickedCallback(std::move(handler));
+[[nodiscard]] float64 FigureHeight(const style::font &font) {
+	return -font->metrics().tightBoundingRect(u"0123456789"_q).top();
+}
+
+} // namespace
+
+PillColors ComputePillColors(std::optional<QColor> edge) {
+	if (!edge) {
+		return {
+			.fill = anim::with_alpha(
+				st::boxBg->c,
+				1. - st::infoProfileTopBarActionButtonBgOpacity),
+			.primary = st::windowBoldFg->c,
+			.secondary = st::windowSubTextFg->c,
+		};
+	}
+	const auto light = Ui::IsLightBackground(*edge);
+	return {
+		.fill = Ui::BlendColors(
+			*edge,
+			Qt::black,
+			st::infoProfileTopBarActionButtonBgOpacity),
+		.primary = light ? QColor(Qt::black) : st::groupCallMembersFg->c,
+		.secondary = light
+			? anim::with_alpha(
+				QColor(Qt::black),
+				st::groupCallVideoSubTextFg->c.alphaF())
+			: st::groupCallVideoSubTextFg->c,
+	};
+}
+
+void PaintPillBackground(
+		QPainter &p,
+		const QRect &rect,
+		const PillColors &colors) {
+	auto hq = PainterHighQualityEnabler(p);
+	const auto radius = rect.height() / 2.;
+	p.setPen(Qt::NoPen);
+	p.setBrush(colors.fill);
+	p.drawRoundedRect(rect, radius, radius);
+}
+
+int PillTextBaseline() {
+	const auto figure = FigureHeight(st::infoProfileBalancePillAmountFont);
+	return int(base::SafeRound(
+		(st::infoProfileBalancePillHeight + figure) / 2.));
+}
+
+int PillArrowTop() {
+	const auto figure = FigureHeight(st::infoProfileBalancePillAmountFont);
+	const auto arrow = st::infoProfileBalancePillArrow.height();
+	return int(base::SafeRound(PillTextBaseline() - (figure + arrow) / 2.));
+}
+
+MusicButton::MusicButton(QWidget *parent)
+: AbstractButton(parent)
+, _colors(ComputePillColors(std::nullopt))
+, _noteSymbol(u"♫"_q + QChar(' '))
+, _noteWidth(st::infoProfileBalancePillLabelFont->width(_noteSymbol))
+, _baseline(PillTextBaseline())
+, _arrowTop(PillArrowTop()) {
+	setAttribute(Qt::WA_TransparentForMouseEvents);
+	hide();
+
+	style::PaletteChanged(
+	) | rpl::on_next([=] {
+		_colors = ComputePillColors(_overrideBg);
+		_cache = QImage();
+		update();
+	}, lifetime());
 }
 
 MusicButton::~MusicButton() = default;
@@ -39,189 +98,161 @@ void MusicButton::updateData(MusicButtonData data) {
 		? 0
 		: int(result.entities.front().length());
 	_performer.setText(
-		st::semiboldTextStyle,
+		st::infoProfileMusicPillPerformerStyle,
 		result.text.mid(0, performerLength));
 	_title.setText(
-		st::defaultTextStyle,
+		st::infoProfileMusicPillTitleStyle,
 		result.text.mid(performerLength, result.text.size()));
+	_textSkip = (_performer.isEmpty() || _title.isEmpty())
+		? 0
+		: st::infoProfileBalancePillLabelFont->spacew;
+	const auto chrome = chromeWidth();
+	setMinimumWidth(chrome);
+	refreshShares(width());
+	_cache = QImage();
 	setAccessibleName(result.text);
+	setNaturalWidth(chrome + _performer.maxWidth() + _title.maxWidth());
 	update();
 }
 
 void MusicButton::setOverrideBg(std::optional<QColor> color) {
+	if (_overrideBg == color) {
+		return;
+	}
 	_overrideBg = color;
+	_colors = ComputePillColors(color);
+	_cache = QImage();
 	update();
 }
 
-QRectF MusicButton::pillGeometry() const {
-	const auto &icon = st::topicButtonArrow;
-	const auto iconWidth = icon.width();
-	const auto skip = st::normalFont->spacew;
-
-	const auto titleWidth = _title.maxWidth();
-	const auto performerWidth = _performer.maxWidth();
-	const auto totalNeeded = titleWidth + performerWidth + skip;
-
-	const auto maxPillWidth = std::max(width() - 32, 40);
-	const auto pillPaddingH = 14.0;
-	const auto maxContentWidth = std::max(float64(maxPillWidth) - 2 * pillPaddingH, 1.0);
-	const auto availableForText = std::max(
-		maxContentWidth - _noteWidth - skip - iconWidth - skip,
-		1.0);
-
-	auto actualTitleWidth = 0;
-	auto actualPerformerWidth = 0;
-	if (totalNeeded <= availableForText) {
-		actualTitleWidth = titleWidth;
-		actualPerformerWidth = performerWidth;
-	} else {
-		const auto ratio = float64(titleWidth) / std::max(totalNeeded, 1);
-		actualPerformerWidth = int(availableForText * (1.0 - ratio));
-		actualTitleWidth = int(availableForText) - actualPerformerWidth;
+void MusicButton::setOpacity(float64 opacity) {
+	if (_opacity != opacity) {
+		_opacity = opacity;
+		update();
 	}
+	const auto transparent = (_opacity <= 0.);
+	if (testAttribute(Qt::WA_TransparentForMouseEvents) != transparent) {
+		setAttribute(Qt::WA_TransparentForMouseEvents, transparent);
+		if (transparent) {
+			clearState();
+		}
+	}
+}
 
-	const auto contentWidth = _noteWidth
-		+ actualPerformerWidth
-		+ skip
-		+ actualTitleWidth
-		+ skip
-		+ iconWidth;
-	const auto pillWidth = std::min(
-		float64(maxPillWidth),
-		float64(contentWidth + 2 * pillPaddingH));
-	const auto pillLeft = (width() - pillWidth) / 2.0;
-	const auto pillHeight = 28.0;
-	const auto pillTop = (height() - pillHeight) / 2.0;
+bool MusicButton::actionable() const {
+	return !isHidden() && (_opacity > 0.);
+}
 
-	return QRectF(pillLeft, pillTop, pillWidth, pillHeight);
+int MusicButton::chromeWidth() const {
+	const auto &padding = st::infoProfileBalancePillPadding;
+	return padding.left()
+		+ _noteWidth
+		+ _textSkip
+		+ st::infoProfileBalancePillArrowSkip
+		+ st::infoProfileBalancePillArrow.width()
+		+ padding.right();
+}
+
+void MusicButton::refreshShares(int newWidth) {
+	const auto performer = _performer.maxWidth();
+	const auto title = _title.maxWidth();
+	const auto room = std::max(newWidth - chromeWidth(), 0);
+	const auto wasPerformer = _performerShare;
+	const auto wasTitle = _titleShare;
+	if (performer + title <= room) {
+		_performerShare = performer;
+		_titleShare = title;
+	} else {
+		const auto ratio = title / float64(performer + title);
+		_performerShare = int(room * (1. - ratio));
+		_titleShare = room - _performerShare;
+	}
+	if (_performerShare != wasPerformer || _titleShare != wasTitle) {
+		_cache = QImage();
+	}
 }
 
 void MusicButton::paintEvent(QPaintEvent *e) {
+	if (_opacity <= 0.) {
+		return;
+	}
 	auto p = QPainter(this);
-	PainterHighQualityEnabler hq(p);
+	p.setOpacity(_opacity);
+	PaintPillBackground(p, rect(), _colors);
+	validateCache();
+	p.drawImage(0, 0, _cache);
+}
 
-	const auto baseBg = _overrideBg ? *_overrideBg : st::boxDividerBg->c;
-	p.fillRect(e->rect(), baseBg);
-
-	const auto pill = pillGeometry();
-	const auto pillRadius = pill.height() / 2.0;
-
-	const auto isDark = !Ui::IsLightBackground(baseBg);
-	auto pillBg = isDark
-		? Ui::BlendColors(baseBg, Qt::white, 0.16)
-		: QColor(255, 255, 255);
-	if (isOver()) {
-		pillBg = isDark
-			? Ui::BlendColors(pillBg, Qt::white, 0.08)
-			: Ui::BlendColors(pillBg, baseBg, 0.12);
+void MusicButton::validateCache() {
+	refreshShares(width());
+	const auto ratio = style::DevicePixelRatio();
+	if (!_cache.isNull()
+		&& _cache.devicePixelRatio() == ratio
+		&& _cache.size() == size() * ratio) {
+		return;
 	}
+	_cache = QImage(size() * ratio, QImage::Format_ARGB32_Premultiplied);
+	_cache.setDevicePixelRatio(ratio);
+	_cache.fill(Qt::transparent);
 
-	p.setPen(Qt::NoPen);
-	p.setBrush(pillBg);
-	p.drawRoundedRect(pill, pillRadius, pillRadius);
+	auto p = QPainter(&_cache);
+	const auto &padding = st::infoProfileBalancePillPadding;
+	auto left = padding.left();
+	p.setPen(_colors.primary);
+	p.setFont(st::infoProfileBalancePillLabelFont);
+	p.drawText(left, _baseline, _noteSymbol);
+	left += _noteWidth;
+	paintRun(p, _performer, left, _performerShare, _colors.primary);
+	left += _performerShare + _textSkip;
+	paintRun(p, _title, left, _titleShare, _colors.secondary);
 
-	const auto pillIsDark = !Ui::IsLightBackground(pillBg);
-	const auto rippleColor = _overrideBg
-		? std::make_optional(anim::with_alpha(
-			(pillIsDark
-				? st::groupCallMembersFg->c
-				: QColor(Qt::black)),
-			st::infoProfileTopBarBackdropRippleOpacity))
-		: std::nullopt;
-	paintRipple(p, pill.topLeft().toPoint(), rippleColor ? &*rippleColor : nullptr);
+	const auto &arrow = st::infoProfileBalancePillArrow;
+	arrow.paint(
+		p,
+		width() - padding.right() - arrow.width(),
+		_arrowTop,
+		width(),
+		_colors.primary);
+}
 
-	const auto &icon = st::topicButtonArrow;
-	const auto iconWidth = icon.width();
-	const auto iconHeight = icon.height();
-
-	const auto skip = st::normalFont->spacew;
-	const auto pillPaddingH = 14.0;
-
-	const auto titleWidth = _title.maxWidth();
-	const auto performerWidth = _performer.maxWidth();
-	const auto totalNeeded = titleWidth + performerWidth + skip;
-	const auto maxContentWidth = std::max(float64(pill.width() - 2 * pillPaddingH), 1.0);
-	const auto availableForText = std::max(
-		maxContentWidth - _noteWidth - skip - iconWidth - skip,
-		1.0);
-
-	auto actualTitleWidth = 0;
-	auto actualPerformerWidth = 0;
-	if (totalNeeded <= availableForText) {
-		actualTitleWidth = titleWidth;
-		actualPerformerWidth = performerWidth;
-	} else {
-		const auto ratio = float64(titleWidth) / std::max(totalNeeded, 1);
-		actualPerformerWidth = int(availableForText * (1.0 - ratio));
-		actualTitleWidth = int(availableForText) - actualPerformerWidth;
+void MusicButton::paintRun(
+		QPainter &p,
+		const Ui::Text::String &text,
+		int left,
+		int share,
+		const QColor &color) const {
+	if (share <= 0 || text.isEmpty()) {
+		return;
 	}
-
-	const auto contentStartX = pill.left() + pillPaddingH;
-	const auto textTop = pill.top() + (pill.height() - st::normalFont->height) / 2.0;
-
-	const auto primaryFg = pillIsDark
-		? st::groupCallMembersFg->c
-		: (!_overrideBg
-			? st::windowBoldFg->c
-			: QColor(Qt::black));
-	const auto secondaryFg = pillIsDark
-		? st::groupCallVideoSubTextFg->c
-		: (!_overrideBg
-			? st::windowSubTextFg->c
-			: anim::with_alpha(
-				QColor(Qt::black),
-				st::groupCallVideoSubTextFg->c.alphaF()));
-
-	p.setPen(primaryFg);
-	p.setFont(st::normalFont);
-	p.drawText(
-		int(contentStartX),
-		int(textTop + st::normalFont->ascent),
-		_noteSymbol);
-
-	_performer.draw(p, {
-		.position = { int(contentStartX + _noteWidth), int(textTop) },
-		.availableWidth = actualPerformerWidth,
-		.now = crl::now(),
+	const auto &font = text.style()->font;
+	const auto shift = font->ascent - font->fascent.toReal();
+	p.setClipRect(left, 0, share, height());
+	p.setPen(color);
+	p.translate(0., shift);
+	text.draw(p, {
+		.position = { left, _baseline - font->ascent },
+		.availableWidth = text.maxWidth(),
 		.elisionLines = 1,
-		.elisionMiddle = true,
 	});
-
-	p.setPen(secondaryFg);
-	_title.draw(p, {
-		.position = QPoint(
-			int(contentStartX + _noteWidth + actualPerformerWidth + skip),
-			int(textTop)),
-		.availableWidth = actualTitleWidth,
-		.now = crl::now(),
-		.elisionLines = 1,
-		.elisionMiddle = true,
-	});
-
-	const auto iconLeft = contentStartX
-		+ _noteWidth
-		+ actualPerformerWidth
-		+ skip
-		+ actualTitleWidth
-		+ skip;
-	const auto iconTop = pill.top() + (pill.height() - iconHeight) / 2.0;
-	icon.paint(p, int(iconLeft), int(iconTop), iconWidth, secondaryFg);
+	p.translate(0., -shift);
+	if (text.maxWidth() > share) {
+		const auto fade = std::min(st::infoProfileMusicPillFadeWidth, share);
+		const auto till = left + share;
+		auto gradient = QLinearGradient(till - fade, 0, till, 0);
+		gradient.setStops({
+			{ 0., QColor(255, 255, 255, 255) },
+			{ 1., QColor(255, 255, 255, 0) },
+		});
+		p.setCompositionMode(QPainter::CompositionMode_DestinationIn);
+		p.fillRect(till - fade, 0, fade, height(), gradient);
+		p.setCompositionMode(QPainter::CompositionMode_SourceOver);
+	}
+	p.setClipping(false);
 }
 
 int MusicButton::resizeGetHeight(int newWidth) {
-	return 38;
-}
-
-QImage MusicButton::prepareRippleMask() const {
-	const auto pill = pillGeometry();
-	return Ui::RippleAnimation::RoundRectMask(
-		pill.size().toSize(),
-		int(pill.height() / 2.0));
-}
-
-QPoint MusicButton::prepareRippleStartPosition() const {
-	const auto pill = pillGeometry();
-	return mapFromGlobal(QCursor::pos()) - pill.topLeft().toPoint();
+	refreshShares(newWidth);
+	return st::infoProfileBalancePillHeight;
 }
 
 } // namespace Info::Profile

@@ -7,12 +7,12 @@ https://github.com/fagramdesktop/fadesktop/blob/dev/LEGAL
 */
 #include "history/view/media/history_view_slot_machine.h"
 
-#include "data/data_session.h"
 #include "chat_helpers/stickers_dice_pack.h"
+#include "data/data_session.h"
+#include "history/view/history_view_element.h"
 #include "history/history.h"
 #include "history/history_item.h"
 #include "history/history_item_components.h"
-#include "history/view/history_view_element.h"
 #include "main/main_session.h"
 
 namespace HistoryView {

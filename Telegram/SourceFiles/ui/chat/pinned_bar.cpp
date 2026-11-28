@@ -7,13 +7,14 @@ https://github.com/fagramdesktop/fadesktop/blob/dev/LEGAL
 */
 #include "ui/chat/pinned_bar.h"
 
+#include "styles/palette.h"
 #include "ui/chat/message_bar.h"
 #include "ui/effects/spoiler_mess.h"
-#include "ui/widgets/shadow.h"
 #include "ui/widgets/buttons.h"
+#include "ui/widgets/shadow.h"
 #include "ui/wrap/fade_wrap.h"
+
 #include "styles/style_chat_helpers.h"
-#include "styles/palette.h"
 
 #include <QtGui/QtEvents>
 

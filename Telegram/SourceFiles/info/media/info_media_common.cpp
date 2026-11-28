@@ -9,6 +9,7 @@ https://github.com/fagramdesktop/fadesktop/blob/dev/LEGAL
 
 #include "history/history_item.h"
 #include "storage/storage_shared_media.h"
+
 #include "styles/style_info.h"
 #include "styles/style_overview.h"
 

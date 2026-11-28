@@ -11,22 +11,23 @@ https://github.com/fagramdesktop/fadesktop/blob/dev/LEGAL
 #include "lang/lang_keys.h"
 #include "lottie/lottie_icon.h"
 #include "platform/platform_window_title.h"
+#include "ui/chat/chat_style.h"
+#include "ui/chat/chat_theme.h"
+#include "ui/chat/message_bubble.h"
 #include "ui/text/text_options.h"
 #include "ui/text/text_utilities.h"
-#include "ui/empty_userpic.h"
 #include "ui/emoji_config.h"
+#include "ui/empty_userpic.h"
 #include "ui/painter.h"
 #include "ui/rect.h"
-#include "ui/chat/chat_theme.h"
-#include "ui/chat/chat_style.h"
-#include "ui/chat/message_bubble.h"
-#include "styles/style_chat_style.h"
-#include "styles/style_widgets.h"
-#include "styles/style_media_view.h"
+
 #include "styles/style_chat.h"
 #include "styles/style_chat_helpers.h"
+#include "styles/style_chat_style.h"
 #include "styles/style_dialogs.h"
 #include "styles/style_info.h"
+#include "styles/style_media_view.h"
+#include "styles/style_widgets.h"
 
 namespace Window {
 namespace Theme {
@@ -493,6 +494,9 @@ void Generator::paintHistoryBackground() {
 	}
 	background = std::move(background).convertToFormat(
 		QImage::Format_ARGB32_Premultiplied);
+	if (background.isNull()) {
+		return;
+	}
 	background.setDevicePixelRatio(style::DevicePixelRatio());
 	_p->setClipRect(_history);
 	if (tiled) {
@@ -508,23 +512,28 @@ void Generator::paintHistoryBackground() {
 			width * repeatTimesX,
 			height * repeatTimesY,
 			QImage::Format_ARGB32_Premultiplied);
-		imageForTiled.setDevicePixelRatio(background.devicePixelRatio());
-		auto imageForTiledBytes = imageForTiled.bits();
-		auto bytesInLine = width * sizeof(uint32);
-		for (auto timesY = 0; timesY != repeatTimesY; ++timesY) {
-			auto imageBytes = background.constBits();
-			for (auto y = 0; y != height; ++y) {
-				for (auto timesX = 0; timesX != repeatTimesX; ++timesX) {
-					memcpy(imageForTiledBytes, imageBytes, bytesInLine);
-					imageForTiledBytes += bytesInLine;
+		if (imageForTiled.isNull()) {
+			tiled = false;
+		} else {
+			imageForTiled.setDevicePixelRatio(background.devicePixelRatio());
+			auto imageForTiledBytes = imageForTiled.bits();
+			auto bytesInLine = width * sizeof(uint32);
+			for (auto timesY = 0; timesY != repeatTimesY; ++timesY) {
+				auto imageBytes = background.constBits();
+				for (auto y = 0; y != height; ++y) {
+					for (auto timesX = 0; timesX != repeatTimesX; ++timesX) {
+						memcpy(imageForTiledBytes, imageBytes, bytesInLine);
+						imageForTiledBytes += bytesInLine;
+					}
+					imageBytes += background.bytesPerLine();
+					imageForTiledBytes += imageForTiled.bytesPerLine()
+						- (repeatTimesX * bytesInLine);
 				}
-				imageBytes += background.bytesPerLine();
-				imageForTiledBytes += imageForTiled.bytesPerLine()
-					- (repeatTimesX * bytesInLine);
 			}
+			_p->drawImage(_history.x(), _history.y() + fromy, imageForTiled);
 		}
-		_p->drawImage(_history.x(), _history.y() + fromy, imageForTiled);
-	} else {
+	}
+	if (!tiled) {
 		PainterHighQualityEnabler hq(*_p);
 
 		auto fill = QSize(_topBar.width(), _body.height());

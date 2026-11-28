@@ -7,7 +7,7 @@ https://github.com/fagramdesktop/fadesktop/blob/dev/LEGAL
 */
 #pragma once
 
-#include "info/profile/info_profile_section_stack.h"
+#include "ui/wrap/vertical_blocks.h"
 
 class PeerData;
 class UserData;
@@ -26,12 +26,12 @@ class VerticalLayout;
 
 namespace FA::Ui {
 
-[[nodiscard]] ::Info::Profile::Section MakeLastFmCard(
+[[nodiscard]] ::Ui::VerticalBlocks::Part MakeLastFmCard(
 	not_null<::Info::Controller*> controller,
 	not_null<UserData*> user,
 	not_null<::Ui::VerticalLayout*> parent);
 
-[[nodiscard]] ::Info::Profile::Section MakeProfileInfo(
+[[nodiscard]] ::Ui::VerticalBlocks::Part MakeProfileInfo(
 	not_null<::Info::Controller*> controller,
 	not_null<PeerData*> peer,
 	const Data::ForumTopic *topic,

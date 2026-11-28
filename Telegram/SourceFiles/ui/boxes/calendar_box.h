@@ -7,10 +7,10 @@ https://github.com/fagramdesktop/fadesktop/blob/dev/LEGAL
 */
 #pragma once
 
-#include "ui/layers/box_content.h"
-#include "ui/widgets/tooltip.h"
 #include "base/required.h"
 #include "base/timer.h"
+#include "ui/layers/box_content.h"
+#include "ui/widgets/tooltip.h"
 
 #include <QtCore/QDate>
 

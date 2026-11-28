@@ -7,8 +7,8 @@ https://github.com/fagramdesktop/fadesktop/blob/dev/LEGAL
 */
 #pragma once
 
-#include "data/data_peer.h"
 #include "data/data_chat_participant_status.h"
+#include "data/data_peer.h"
 #include "data/data_peer_bot_commands.h"
 
 enum class ChatAdminRight;

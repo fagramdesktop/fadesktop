@@ -11,9 +11,10 @@ https://github.com/fagramdesktop/fadesktop/blob/dev/LEGAL
 #include "settings/cloud_password/settings_cloud_password_common.h"
 #include "settings/cloud_password/settings_cloud_password_input.h"
 #include "settings/cloud_password/settings_cloud_password_step.h"
-#include "ui/vertical_list.h"
 #include "ui/widgets/buttons.h"
 #include "ui/wrap/vertical_layout.h"
+#include "ui/vertical_list.h"
+
 #include "styles/style_settings.h"
 
 namespace Settings {

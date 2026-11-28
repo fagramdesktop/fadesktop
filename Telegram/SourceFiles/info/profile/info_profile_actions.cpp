@@ -20,19 +20,20 @@ https://github.com/fagramdesktop/fadesktop/blob/dev/LEGAL
 #include "api/api_report.h"
 #include "api/api_statistics.h"
 #include "apiwrap.h"
+#include "base/qt/qt_key_modifiers.h"
 #include "base/call_delayed.h"
 #include "base/event_filter.h"
 #include "base/options.h"
-#include "base/qt/qt_key_modifiers.h"
 #include "base/timer_rpl.h"
 #include "base/unixtime.h"
-#include "boxes/choose_filter_box.h"
-#include "boxes/peer_list_box.h"
 #include "boxes/peers/add_bot_to_chat_box.h"
 #include "boxes/peers/edit_contact_box.h"
 #include "boxes/peers/edit_participants_box.h"
 #include "boxes/peers/edit_peer_info_box.h"
+#include "boxes/peers/invite_to_bot_box.h"
 #include "boxes/peers/verify_peers_box.h"
+#include "boxes/choose_filter_box.h"
+#include "boxes/peer_list_box.h"
 #include "boxes/report_messages_box.h"
 #include "boxes/share_box.h"
 #include "boxes/star_gift_box.h"
@@ -43,6 +44,8 @@ https://github.com/fagramdesktop/fadesktop/blob/dev/LEGAL
 #include "data/business/data_business_common.h"
 #include "data/business/data_business_info.h"
 #include "data/components/credits.h"
+#include "data/notify/data_notify_settings.h"
+#include "data/stickers/data_custom_emoji.h"
 #include "data/data_changes.h"
 #include "data/data_channel.h"
 #include "data/data_chat.h"
@@ -56,15 +59,15 @@ https://github.com/fagramdesktop/fadesktop/blob/dev/LEGAL
 #include "data/data_user.h"
 #include "data/notify/data_notify_settings.h"
 #include "ui/text/text_entity.h"
-#include "data/stickers/data_custom_emoji.h"
 #include "dialogs/ui/dialogs_layout.h"
 #include "dialogs/ui/dialogs_message_view.h"
+#include "history/view/reactions/history_view_reactions_list.h"
+#include "history/view/history_view_item_preview.h"
 #include "history/history.h"
 #include "history/history_item.h"
 #include "history/history_item_components.h"
 #include "history/history_item_helpers.h"
-#include "history/view/history_view_item_preview.h"
-#include "history/view/reactions/history_view_reactions_list.h"
+#include "history/history_location_manager.h"
 #include "info/bot/earn/info_bot_earn_widget.h"
 #include "info/bot/starref/info_bot_starref_common.h"
 #include "info/channel_statistics/earn/earn_format.h"
@@ -89,30 +92,31 @@ https://github.com/fagramdesktop/fadesktop/blob/dev/LEGAL
 #include "ui/controls/userpic_button.h"
 #include "ui/effects/credits_graphics.h"
 #include "ui/effects/toggle_arrow.h"
-#include "ui/painter.h"
-#include "ui/rect.h"
-#include "ui/ui_utility.h"
 #include "ui/userpic_view.h"
 #include "ui/text/format_values.h"
 #include "ui/text/text_custom_emoji.h"
 #include "ui/text/text_utilities.h"
 #include "ui/text/text_variant.h"
 #include "ui/toast/toast.h"
-#include "ui/vertical_list.h"
+#include "ui/widgets/menu/menu_add_action_callback.h"
+#include "ui/widgets/menu/menu_add_action_callback_factory.h"
 #include "ui/widgets/buttons.h"
 #include "ui/widgets/checkbox.h"
 #include "ui/widgets/labels.h"
-#include "ui/widgets/menu/menu_add_action_callback.h"
-#include "ui/widgets/menu/menu_add_action_callback_factory.h"
 #include "ui/widgets/popup_menu.h"
 #include "ui/widgets/shadow.h"
 #include "ui/wrap/padding_wrap.h"
 #include "ui/wrap/slide_wrap.h"
 #include "ui/wrap/vertical_layout.h"
+#include "ui/painter.h"
+#include "ui/rect.h"
+#include "ui/ui_utility.h"
+#include "ui/vertical_list.h"
 #include "window/window_controller.h" // Window::Controller::show.
 #include "window/window_peer_menu.h"
 #include "window/window_separate_id.h"
 #include "window/window_session_controller.h"
+
 #include "styles/style_boxes.h"
 #include "styles/style_channel_earn.h" // st::channelEarnCurrencyCommonMargins
 #include "styles/style_chat_helpers.h"
@@ -359,42 +363,48 @@ rpl::producer<CreditsAmount> AddCreditsAction(
 	return state->balance.value();
 }
 
+using BlockPart = Ui::VerticalBlocks::Part;
+
 class DetailsFiller {
 public:
 	DetailsFiller(
 		not_null<Controller*> controller,
-		not_null<SectionStack*> stack,
+		Ui::VerticalBlocks blocks,
 		not_null<PeerData*> peer,
 		Origin origin);
 	DetailsFiller(
 		not_null<Controller*> controller,
-		not_null<SectionStack*> stack,
+		Ui::VerticalBlocks blocks,
 		not_null<Data::SavedSublist*> sublist);
 	DetailsFiller(
 		not_null<Controller*> controller,
-		not_null<SectionStack*> stack,
+		Ui::VerticalBlocks blocks,
 		not_null<Data::ForumTopic*> topic);
 
-	void buildSections();
+	void buildBlocks();
 
 private:
-	[[nodiscard]] Section makePersonalChannel(not_null<UserData*> user);
+	[[nodiscard]] BlockPart makePersonalChannel(not_null<UserData*> user);
+	[[nodiscard]] BlockPart makeInfo();
+	[[nodiscard]] BlockPart makeAddAsContact(not_null<UserData*> user);
 	void addBotVerify();
 	void addMainApp(not_null<UserData*> user);
-	[[nodiscard]] Section makeBotPermissions(not_null<UserData*> user);
+	[[nodiscard]] BlockPart makeBotPermissions(not_null<UserData*> user);
 	void addManagedBotFooter(not_null<UserData*> managerUser);
-	[[nodiscard]] Section makeReportOrDeleteReaction();
-	[[nodiscard]] Section makeCommunityLink(not_null<PeerData*> peer);
+	[[nodiscard]] BlockPart makeInviteToBot(not_null<UserData*> bot);
+	[[nodiscard]] BlockPart makeReportOrDeleteReaction();
+	[[nodiscard]] BlockPart makeViewChannel(not_null<ChannelData*> channel);
+	[[nodiscard]] BlockPart makeCommunityLink(not_null<PeerData*> peer);
 	void addCommunityHiddenNote();
-	[[nodiscard]] Section makeTopicsList(not_null<Data::Forum*> forum);
+	[[nodiscard]] BlockPart makeTopicsList(not_null<Data::Forum*> forum);
 
-	[[nodiscard]] Section makeDeleteReactionSection(GroupReactionOrigin data);
-	[[nodiscard]] Section makeReportReactionSection(
+	[[nodiscard]] BlockPart makeDeleteReactionSection(GroupReactionOrigin data);
+	[[nodiscard]] BlockPart makeReportReactionSection(
 		GroupReactionOrigin data,
 		bool ban);
 
 	not_null<Controller*> _controller;
-	not_null<SectionStack*> _stack;
+	Ui::VerticalBlocks _blocks;
 	not_null<PeerData*> _peer;
 	Data::ForumTopic *_topic = nullptr;
 	Data::SavedSublist *_sublist = nullptr;
@@ -406,14 +416,14 @@ class ActionsFiller {
 public:
 	ActionsFiller(
 		not_null<Controller*> controller,
-		not_null<Ui::RpWidget*> parent,
-		not_null<PeerData*> peer,
-		Ui::MultiSlideTracker *tracker = nullptr);
+		Ui::VerticalBlocks blocks,
+		not_null<PeerData*> peer);
 
-	object_ptr<Ui::RpWidget> fill();
-	void fillInto(not_null<Ui::VerticalLayout*> card);
+	void fill();
 
 private:
+	void startPart();
+	void startBlock();
 	void addAffiliateProgram(not_null<UserData*> user);
 	void addBalanceActions(not_null<UserData*> user);
 	void addInviteToGroupAction(not_null<UserData*> user);
@@ -427,10 +437,9 @@ private:
 	void fillUserActions(not_null<UserData*> user);
 
 	not_null<Controller*> _controller;
-	not_null<Ui::RpWidget*> _parent;
+	Ui::VerticalBlocks _blocks;
 	not_null<PeerData*> _peer;
-	Ui::MultiSlideTracker *_tracker = nullptr;
-	Ui::VerticalLayout *_card = nullptr;
+	Ui::VerticalLayout *_wrap = nullptr;
 
 };
 
@@ -484,37 +493,548 @@ void ReportReactionBox(
 
 DetailsFiller::DetailsFiller(
 	not_null<Controller*> controller,
-	not_null<SectionStack*> stack,
+	Ui::VerticalBlocks blocks,
 	not_null<PeerData*> peer,
 	Origin origin)
 : _controller(controller)
-, _stack(stack)
+, _blocks(blocks)
 , _peer(peer)
 , _origin(origin) {
 }
 
 DetailsFiller::DetailsFiller(
 	not_null<Controller*> controller,
-	not_null<SectionStack*> stack,
+	Ui::VerticalBlocks blocks,
 	not_null<Data::SavedSublist*> sublist)
 : _controller(controller)
-, _stack(stack)
+, _blocks(blocks)
 , _peer(sublist->sublistPeer())
 , _sublist(sublist) {
 }
 
 DetailsFiller::DetailsFiller(
 	not_null<Controller*> controller,
-	not_null<SectionStack*> stack,
+	Ui::VerticalBlocks blocks,
 	not_null<Data::ForumTopic*> topic)
 : _controller(controller)
-, _stack(stack)
+, _blocks(blocks)
 , _peer(topic->peer())
 , _topic(topic) {
 }
 
-Section DetailsFiller::makePersonalChannel(not_null<UserData*> user) {
-	const auto parent = _stack->layout();
+template <typename T>
+bool SetClickContext(
+		const ClickHandlerPtr &handler,
+		const ClickContext &context) {
+	if (const auto casted = std::dynamic_pointer_cast<T>(handler)) {
+		casted->T::onClick(context);
+		return true;
+	}
+	return false;
+}
+
+BlockPart DetailsFiller::makeInfo() {
+	const auto parent = _blocks.layout();
+	auto wrap = object_ptr<Ui::SlideWrap<Ui::VerticalLayout>>(
+		parent,
+		object_ptr<Ui::VerticalLayout>(parent));
+	const auto raw = wrap.data();
+	const auto result = raw->entity();
+	auto tracker = Ui::MultiSlideTracker();
+
+	// Fill context for a mention / hashtag / bot command link.
+	const auto infoClickFilter = [=,
+		peer = _peer.get(),
+		window = _controller->parentController()](
+			const ClickHandlerPtr &handler,
+			Qt::MouseButton button) {
+		const auto context = ClickContext{
+			button,
+			QVariant::fromValue(ClickHandlerContext{
+				.sessionWindow = base::make_weak(window),
+				.peer = peer,
+			})
+		};
+		if (SetClickContext<BotCommandClickHandler>(handler, context)) {
+			return false;
+		} else if (SetClickContext<MentionClickHandler>(handler, context)) {
+			return false;
+		} else if (SetClickContext<HashtagClickHandler>(handler, context)) {
+			return false;
+		} else if (SetClickContext<CashtagClickHandler>(handler, context)) {
+			return false;
+		} else if (handler->url().startsWith(u"internal:~join_date~:"_q)) {
+			const auto joinDate = handler->url().split(
+				u"show:"_q,
+				Qt::SkipEmptyParts).last();
+			if (!joinDate.isEmpty()) {
+				const auto weak = base::make_weak(window);
+				window->session().api().resolveJumpToTime(
+					Dialogs::Key(peer->owner().history(peer)),
+					TimeId(joinDate.toULongLong()),
+					[=](not_null<PeerData*> p, MsgId m) {
+						const auto f = Window::SectionShow::Way::Forward;
+						if (const auto strong = weak.get()) {
+							strong->showPeerHistory(p, f, m);
+						}
+					});
+				return false;
+			}
+		} else if (SetClickContext<UrlClickHandler>(handler, context)) {
+			return false;
+		}
+		return true;
+	};
+
+	const auto setupAboutContextMenu = [&,
+			peer = _peer.get(),
+			controller = _controller->parentController()](
+			not_null<Ui::FlatLabel*> label,
+			rpl::producer<TextWithEntities> &&text) {
+		struct State {
+			rpl::variable<TextWithEntities> labelText;
+			rpl::variable<TextWithEntities> aboutText;
+		};
+		const auto state = label->lifetime().make_state<State>();
+		state->labelText = std::move(text);
+		state->aboutText = AboutValue(peer);
+		label->setContextMenuHook([=](
+				Ui::FlatLabel::ContextMenuRequest request) {
+			if (request.link) {
+				const auto &url = request.link->url();
+				if (url.startsWith(u"internal:~peer_id~:"_q)) {
+					const auto weak = base::make_weak(controller);
+					request.menu->addAction(u"Copy ID"_q, [=] {
+						Core::App().openInternalUrl(
+							url,
+							QVariant::fromValue(ClickHandlerContext{
+								.sessionWindow = weak,
+							}));
+					});
+					return;
+				}
+			}
+			const auto selected = !request.selection.empty();
+			const auto full = state->labelText.current();
+			const auto about = state->aboutText.current();
+			const auto advanced = (about.text.size() < full.text.size());
+			if (selected || !advanced) {
+				label->fillContextMenu(request);
+			} else {
+				if (!about.empty()) {
+					request.menu->addAction(
+						tr::lng_context_copy_text(tr::now),
+						[=] {
+							TextUtilities::SetClipboardText(
+								TextForMimeData::WithExpandedLinks(about));
+						});
+				}
+				if (const auto link = request.link) {
+					const auto copy = link->copyToClipboardContextItemText();
+					if (!copy.isEmpty()) {
+						request.menu->addAction(
+							copy,
+							[text = link->copyToClipboardText()] {
+								TextUtilities::SetClipboardText({ text });
+							});
+					}
+				}
+			}
+			if (Ui::SkipTranslate(selected ? full : about)) {
+				return;
+			}
+			auto item = (selected
+				? tr::lng_context_translate_selected
+				: tr::lng_context_translate)(tr::now);
+			request.menu->addAction(std::move(item), [=] {
+				controller->window().show(Box(
+					Ui::TranslateBox,
+					peer,
+					MsgId(),
+					(selected
+						? Ui::Text::Mid(
+							full,
+							request.selection.from,
+							request.selection.to - request.selection.from)
+						: about),
+					false));
+			});
+		});
+	};
+
+	const auto addInfoLineGeneric = [&](
+			v::text::data &&label,
+			rpl::producer<TextWithEntities> &&text,
+			const style::FlatLabel &textSt = st::infoLabeled,
+			const style::margins &padding = st::infoProfileLabeledPadding,
+			const style::PopupMenu &stMenu = st::defaultPopupMenu) {
+		auto line = CreateTextWithLabel(
+			result,
+			v::text::take_marked(std::move(label)),
+			std::move(text),
+			st::infoLabel,
+			textSt,
+			padding,
+			stMenu);
+		tracker.track(result->add(std::move(line.wrap)));
+
+		line.text->setClickHandlerFilter(infoClickFilter);
+		return line;
+	};
+	const auto addInfoLine = [&](
+			v::text::data &&label,
+			rpl::producer<TextWithEntities> &&text,
+			const style::FlatLabel &textSt = st::infoLabeled,
+			const style::margins &padding = st::infoProfileLabeledPadding,
+			const style::PopupMenu &stMenu = st::defaultPopupMenu) {
+		return addInfoLineGeneric(
+			std::move(label),
+			std::move(text),
+			textSt,
+			padding,
+			stMenu);
+	};
+	const auto addInfoOneLine = [&](
+			v::text::data &&label,
+			rpl::producer<TextWithEntities> &&text,
+			const QString &contextCopyText,
+			const style::margins &padding = st::infoProfileLabeledPadding,
+			const style::PopupMenu &stMenu = st::defaultPopupMenu) {
+		auto result = addInfoLine(
+			std::move(label),
+			std::move(text),
+			st::infoLabeledOneLine,
+			padding,
+			stMenu);
+		result.text->setDoubleClickSelectsParagraph(true);
+		result.text->setContextCopyText(contextCopyText);
+		return result;
+	};
+	const auto fitLabelToButton = [&](
+			not_null<Ui::RpWidget*> button,
+			not_null<Ui::FlatLabel*> label,
+			int rightSkip) {
+		const auto parent = label->parentWidget();
+		const auto container = result;
+		rpl::combine(
+			container->widthValue(),
+			label->geometryValue(),
+			button->sizeValue(),
+			button->shownValue()
+		) | rpl::on_next([=](
+				int width,
+				QRect,
+				QSize buttonSize,
+				bool buttonShown) {
+			button->moveToRight(
+				rightSkip,
+				(parent->height() - buttonSize.height()) / 2);
+			const auto x = Ui::MapFrom(container, label, QPoint(0, 0)).x();
+			const auto s = buttonShown
+				? Ui::MapFrom(container, button, QPoint(0, 0)).x()
+				: width;
+			label->resizeToWidth(s - x);
+		}, button->lifetime());
+	};
+	const auto controller = _controller->parentController();
+	const auto weak = base::make_weak(controller);
+	const auto peerIdRaw = QString::number(_peer->id.value);
+	const auto lnkHook = [=](Ui::FlatLabel::ContextMenuRequest request) {
+		const auto strong = weak.get();
+		if (!strong || !request.link) {
+			return;
+		}
+		const auto url = request.link->url();
+		if (url.startsWith(u"https://")) {
+			request.menu->addAction(
+				tr::lng_context_copy_link(tr::now),
+				[=] {
+					TextUtilities::SetClipboardText({ url });
+					if (const auto strong = weak.get()) {
+						strong->showToast({
+							.text = {
+								tr::lng_channel_public_link_copied(tr::now),
+							},
+							.iconLottie = u"toast/voip_invite"_q,
+							.iconLottieSize = st::toastLottieIconSize,
+						});
+					}
+				});
+			request.menu->addAction(
+				tr::lng_group_invite_share(tr::now),
+				[=] {
+					if (const auto strong = weak.get()) {
+						FastShareLink(strong, url);
+					}
+				});
+			return;
+		}
+		static const auto kPrefix = QRegularExpression(u"^internal:"
+			"(collectible_username|username_link|username_regular)/"
+			"([a-zA-Z0-9\\-\\_\\.]+)@"_q);
+		const auto match = kPrefix.match(url);
+		if (!match.hasMatch()) {
+			return;
+		}
+		const auto username = match.captured(2);
+		const auto fullname = username + '@' + peerIdRaw;
+		const auto mentionLink = "internal:username_regular/" + fullname;
+		const auto linkLink = "internal:username_link/" + fullname;
+		const auto context = QVariant::fromValue(ClickHandlerContext{
+			.sessionWindow = weak,
+		});
+		const auto session = &strong->session();
+		const auto link = session->createInternalLinkFull(username);
+		request.menu->addAction(
+			tr::lng_context_copy_mention(tr::now),
+			[=] { Core::App().openInternalUrl(mentionLink, context); });
+		request.menu->addAction(
+			tr::lng_context_copy_link(tr::now),
+			[=] { Core::App().openInternalUrl(linkLink, context); });
+		request.menu->addAction(
+			tr::lng_group_invite_share(tr::now),
+			[=] {
+				if (const auto strong = weak.get()) {
+					FastShareLink(strong, link);
+				}
+			});
+	};
+	if (const auto user = _peer->asUser()) {
+		if (user->session().supportMode()) {
+			addInfoLineGeneric(
+				user->session().supportHelper().infoLabelValue(user),
+				user->session().supportHelper().infoTextValue(user));
+		}
+
+		const auto phoneLine = addInfoOneLine(
+			tr::lng_info_mobile_label(),
+			PhoneWithSpoilerValue(user, PhoneOrHiddenValue(user)),
+			tr::lng_profile_copy_phone(tr::now),
+			st::infoProfileLabeledPadding,
+			st::popupMenuWithIcons);
+		{
+			const auto phoneLabel = phoneLine.text;
+			const auto hook = [=](Ui::FlatLabel::ContextMenuRequest request) {
+				if (request.selection.empty()) {
+					const auto callback = [=] {
+						CopyPhoneToClipboard(PhoneOrHiddenValue(user));
+					};
+					request.menu->addAction(
+						tr::lng_profile_copy_phone(tr::now),
+						callback,
+						&st::menuIconCopy);
+				} else {
+					phoneLabel->fillContextMenu(request);
+				}
+				AddPhoneMenu(request.menu, user);
+				AddPhoneSpoilerMenu(request.menu, user);
+			};
+			phoneLabel->setContextMenuHook(hook);
+		}
+		auto label = user->isBot()
+			? tr::lng_info_about_label()
+			: tr::lng_info_bio_label();
+		const auto about = addInfoLine(
+			std::move(label),
+			AboutWithAdvancedValue(user));
+		setupAboutContextMenu(about.text, AboutWithAdvancedValue(user));
+		SetupAboutPeerIdDrag(about.text, user);
+
+		const auto usernameLine = addInfoOneLine(
+			UsernamesSubtext(_peer, tr::lng_info_username_label()),
+			UsernameValue(user, true) | rpl::map([=](TextWithEntities u) {
+				return u.text.isEmpty()
+					? TextWithEntities()
+					: tr::link(u, UsernameUrl(user, u.text.mid(1)));
+			}),
+			QString(),
+			st::infoProfileLabeledUsernamePadding);
+		const auto callback = UsernamesLinkCallback(
+			_peer,
+			controller,
+			QString());
+		usernameLine.text->overrideLinkClickHandler(callback);
+		usernameLine.subtext->overrideLinkClickHandler(callback);
+		usernameLine.text->setContextMenuHook(lnkHook);
+		usernameLine.subtext->setContextMenuHook(lnkHook);
+		UsernameValue(
+			user,
+			true
+		) | rpl::on_next([=, label = usernameLine.text](
+				const TextWithEntities &u) {
+			if (u.text.isEmpty()) {
+				return;
+			}
+			const auto username = u.text.mid(1);
+			label->setLink(1, std::make_shared<DraggableUrlClickHandler>(
+				UsernameUrl(user, username),
+				user->session().createInternalLinkFull(username)));
+		}, usernameLine.text->lifetime());
+
+		const auto qrButton = Ui::CreateChild<Ui::IconButton>(
+			usernameLine.text->parentWidget(),
+			st::infoProfileLabeledButtonQr);
+		qrButton->setAccessibleName(tr::lng_group_invite_context_qr(tr::now));
+		const auto rightSkip = st::infoProfileLabeledButtonQrRightSkip;
+		const auto showQr = [=, show = controller->uiShow()] {
+			Ui::DefaultShowFillPeerQrBoxCallback(show, user);
+			return false;
+		};
+		if (user->isSelf()) {
+			const auto phoneQr = Ui::CreateChild<Ui::IconButton>(
+				phoneLine.text->parentWidget(),
+				st::infoProfileLabeledButtonQr);
+			phoneQr->setAccessibleName(tr::lng_group_invite_context_qr(tr::now));
+			fitLabelToButton(phoneQr, phoneLine.text, rightSkip);
+			fitLabelToButton(phoneQr, phoneLine.subtext, rightSkip);
+			phoneQr->setClickedCallback(showQr);
+			UsernameValue(user, true) | rpl::on_next([=](
+					const TextWithEntities &username) {
+				const auto hasUsername = !username.text.isEmpty();
+				phoneQr->setVisible(!hasUsername);
+				qrButton->setVisible(hasUsername);
+			}, qrButton->lifetime());
+		} else {
+			UsernamesValue(_peer) | rpl::on_next([=](const auto &u) {
+				qrButton->setVisible(!u.empty());
+			}, qrButton->lifetime());
+		}
+		fitLabelToButton(qrButton, usernameLine.text, rightSkip);
+		fitLabelToButton(qrButton, usernameLine.subtext, rightSkip);
+		qrButton->setClickedCallback(showQr);
+
+		if (!user->isBot()) {
+			tracker.track(result->add(
+				CreateBirthday(result, controller, user),
+				{},
+				style::al_justify));
+			tracker.track(result->add(
+				CreateWorkingHours(result, user), {}, style::al_justify));
+
+			tracker.track(result->add(
+				CreateNotes(result, controller, user), {}, style::al_justify));
+
+			auto locationText = user->session().changes().peerFlagsValue(
+				user,
+				Data::PeerUpdate::Flag::BusinessDetails
+			) | rpl::map([=] {
+				const auto &details = user->businessDetails();
+				if (!details.location) {
+					return TextWithEntities();
+				} else if (!details.location.point) {
+					return TextWithEntities{ details.location.address };
+				}
+				return tr::link(
+					TextUtilities::SingleLine(details.location.address),
+					LocationClickHandler::Url(*details.location.point));
+			});
+			addInfoOneLine(
+				tr::lng_info_location_label(),
+				std::move(locationText),
+				QString()
+			).text->setLinksTrusted();
+		}
+	} else {
+		const auto topicRootId = _topic ? _topic->rootId() : 0;
+		const auto addToLink = topicRootId
+			? ('/' + QString::number(topicRootId.bare))
+			: QString();
+		auto linkText = LinkValue(
+			_peer,
+			true,
+			topicRootId
+		) | rpl::map([=](const LinkWithUrl &link) {
+			const auto text = link.text;
+			return text.isEmpty()
+				? TextWithEntities()
+				: tr::link(
+					(text.startsWith(u"https://"_q)
+						? text.mid(u"https://"_q.size())
+						: text) + addToLink,
+					(addToLink.isEmpty() ? link.url : (text + addToLink)));
+		});
+		const auto linkLine = addInfoOneLine(
+			(topicRootId
+				? TopicSubtext(_peer)
+				: UsernamesSubtext(_peer, tr::lng_info_link_label())),
+			std::move(linkText),
+			QString());
+		const auto controller = _controller->parentController();
+		const auto linkCallback = UsernamesLinkCallback(
+			_peer,
+			controller,
+			addToLink);
+		linkLine.text->overrideLinkClickHandler(linkCallback);
+		linkLine.subtext->overrideLinkClickHandler(linkCallback);
+		linkLine.text->setContextMenuHook(lnkHook);
+		linkLine.subtext->setContextMenuHook(lnkHook);
+		LinkValue(
+			_peer,
+			true,
+			topicRootId
+		) | rpl::on_next([=, label = linkLine.text](const LinkWithUrl &link) {
+			if (link.text.isEmpty()) {
+				return;
+			}
+			label->setLink(1, std::make_shared<DraggableUrlClickHandler>(
+				addToLink.isEmpty() ? link.url : (link.text + addToLink),
+				link.text + addToLink));
+		}, linkLine.text->lifetime());
+		if (!topicRootId || !_peer->username().isEmpty()) {
+			const auto qr = Ui::CreateChild<Ui::IconButton>(
+				linkLine.text->parentWidget(),
+				st::infoProfileLabeledButtonQr);
+			qr->setAccessibleName(tr::lng_group_invite_context_qr(tr::now));
+			UsernamesValue(_peer) | rpl::on_next([=](const auto &u) {
+				qr->setVisible(!u.empty());
+			}, qr->lifetime());
+			const auto rightSkip = st::infoProfileLabeledButtonQrRightSkip;
+			fitLabelToButton(qr, linkLine.text, rightSkip);
+			fitLabelToButton(qr, linkLine.subtext, rightSkip);
+			const auto peer = _peer;
+			qr->setClickedCallback([=, show = controller->uiShow()] {
+				Ui::DefaultShowFillPeerQrBoxCallback(show, peer);
+				return false;
+			});
+		}
+
+		if (const auto channel = _topic ? nullptr : _peer->asChannel()) {
+			auto locationText = LocationValue(
+				channel
+			) | rpl::map([](const ChannelLocation *location) {
+				return location
+					? tr::link(
+						TextUtilities::SingleLine(location->address),
+						LocationClickHandler::Url(location->point))
+					: TextWithEntities();
+			});
+			addInfoOneLine(
+				tr::lng_info_location_label(),
+				std::move(locationText),
+				QString()
+			).text->setLinksTrusted();
+		}
+
+		const auto about = addInfoLine(tr::lng_info_about_label(), _topic
+			? rpl::single(TextWithEntities())
+			: AboutWithAdvancedValue(_peer));
+		if (!_topic) {
+			setupAboutContextMenu(about.text, AboutWithAdvancedValue(_peer));
+			SetupAboutPeerIdDrag(about.text, _peer);
+		}
+	}
+	raw->toggleOn(tracker.atLeastOneShownValue());
+	raw->finishAnimating();
+
+	return BlockPart{
+		.widget = std::move(wrap),
+		.shown = raw->toggledValue(),
+	};
+}
+
+BlockPart DetailsFiller::makePersonalChannel(not_null<UserData*> user) {
+	const auto parent = _blocks.layout();
+
 	auto result = object_ptr<Ui::SlideWrap<Ui::VerticalLayout>>(
 		parent,
 		object_ptr<Ui::VerticalLayout>(parent));
@@ -854,14 +1374,14 @@ Section DetailsFiller::makePersonalChannel(not_null<UserData*> user) {
 	}
 
 	const auto raw = result.data();
-	return Section{
+	return BlockPart{
 		.widget = std::move(result),
 		.shown = raw->toggledValue(),
 	};
 }
 
 void DetailsFiller::addMainApp(not_null<UserData*> user) {
-	const auto parent = _stack->layout();
+	const auto parent = _blocks.layout();
 	auto wrap = object_ptr<Ui::SlideWrap<Ui::VerticalLayout>>(
 		parent,
 		object_ptr<Ui::VerticalLayout>(parent));
@@ -903,30 +1423,31 @@ void DetailsFiller::addMainApp(not_null<UserData*> user) {
 		}
 		return text;
 	});
-	auto setup = [url](not_null<Ui::FlatLabel*> label) {
+	auto setup = [url, controller](not_null<Ui::FlatLabel*> label) {
 		label->setClickHandlerFilter([=](
 				const ClickHandlerPtr &link,
 				Qt::MouseButton) {
 			if (link && link->url() == url) {
-				UrlClickHandler::Open(url);
+				HiddenUrlClickHandler::OpenTranslated(
+					tr::lng_mini_apps_tos_url,
+					QVariant::fromValue(ClickHandlerContext{
+						.sessionWindow = controller,
+					}));
 				return false;
 			}
 			return true;
 		});
 	};
 
-	_stack->add(Section{
-		.widget = std::move(wrap),
-		.shown = rpl::single(true),
+	_blocks.add(std::move(wrap));
+	_blocks.addAbout({
+		.text = std::move(textProducer),
+		.setup = std::move(setup),
 	});
-	_stack->addTextSeparator(
-		std::move(textProducer),
-		rpl::single(true),
-		std::move(setup));
 }
 
-Section DetailsFiller::makeBotPermissions(not_null<UserData*> user) {
-	const auto parent = _stack->layout();
+BlockPart DetailsFiller::makeBotPermissions(not_null<UserData*> user) {
+	const auto parent = _blocks.layout();
 	auto wrap = object_ptr<Ui::SlideWrap<Ui::VerticalLayout>>(
 		parent,
 		object_ptr<Ui::VerticalLayout>(parent));
@@ -957,161 +1478,87 @@ Section DetailsFiller::makeBotPermissions(not_null<UserData*> user) {
 		)).send();
 	}, emoji->lifetime());
 	AddSkip(inner);
-	return Section{
+	return BlockPart{
 		.widget = std::move(wrap),
 		.shown = rpl::single(true),
 	};
 }
 
-void DetailsFiller::addBotVerify() {
-	const auto peer = _peer.get();
-	auto shown = peer->session().changes().peerFlagsValue(
-		peer,
-		Data::PeerUpdate::Flag::VerifyInfo
-			| Data::PeerUpdate::Flag::FullInfo
-	) | rpl::map([=] {
-		const auto info = peer->botVerifyDetails();
-		if (!info || info->description.empty()) {
-			return false;
-		}
-		if (const auto user = peer->asUser()) {
-			if (user->botInfo && user->botInfo->hasMainApp) {
-				return false;
-			}
-		}
-		return true;
-	}) | rpl::distinct_until_changed();
+BlockPart DetailsFiller::makeViewChannel(not_null<ChannelData*> channel) {
+	using namespace rpl::mappers;
 
-	auto description = peer->session().changes().peerFlagsValue(
-		peer,
-		Data::PeerUpdate::Flag::VerifyInfo
-	) | rpl::map([=] {
-		const auto info = peer->botVerifyDetails();
-		return info ? info->description : TextWithEntities();
+	const auto parent = _blocks.layout();
+	auto wrap = object_ptr<Ui::SlideWrap<Ui::VerticalLayout>>(
+		parent,
+		object_ptr<Ui::VerticalLayout>(parent));
+	const auto raw = wrap.data();
+
+	const auto window = _controller->parentController();
+	auto activePeerValue = window->activeChatValue(
+	) | rpl::map([](Dialogs::Key key) {
+		return key.peer();
 	});
-
-	_stack->addTextSeparator(std::move(description), std::move(shown));
-}
-
-void DetailsFiller::addManagedBotFooter(not_null<UserData*> managerUser) {
-	const auto botUsername = managerUser->username();
-	const auto linkText = botUsername.isEmpty()
-		? managerUser->name()
-		: (u"@"_q + botUsername);
-	auto text = tr::lng_managed_bot_label(
-		lt_icon,
-		rpl::single(Ui::Text::IconEmoji(&st::managedBotIconEmoji)),
-		lt_bot,
-		rpl::single(tr::link(linkText)),
-		tr::marked);
-	const auto weak = base::make_weak(_controller);
-	auto setup = [=](not_null<Ui::FlatLabel*> label) {
-		label->setClickHandlerFilter([=](const auto &...) {
-			if (const auto strong = weak.get()) {
-				strong->showPeerInfo(managerUser);
-			}
-			return false;
-		});
+	auto viewChannelVisible = rpl::combine(
+		_controller->wrapValue(),
+		std::move(activePeerValue),
+		(_1 != Wrap::Side) || (_2 != channel));
+	const auto openInWindow = [=] {
+		window->showInNewWindow(Window::SeparateId(channel));
 	};
-	_stack->addTextSeparator(
-		std::move(text),
-		rpl::single(true),
-		std::move(setup));
-}
-
-Section DetailsFiller::makeReportOrDeleteReaction() {
-	if (_peer->isSelf()) {
-		return Section{ .widget = nullptr };
-	}
-	auto result = Section{ .widget = nullptr };
-	v::match(_origin.data, [&](GroupReactionOrigin data) {
-		if (HistoryView::Reactions::CanModerateReactionByDeleteMessages(
-				data.group)) {
-			result = makeDeleteReactionSection(data);
+	const auto openInCurrent = [=] {
+		window->showPeerHistory(
+			channel,
+			Window::SectionShow::Way::Forward);
+	};
+	struct State {
+		base::unique_qptr<Ui::PopupMenu> menu;
+	};
+	const auto state = raw->lifetime().make_state<State>();
+	auto viewChannel = [=](Qt::MouseButton mouse) {
+		if (mouse == Qt::RightButton) {
 			return;
 		}
-		const auto capabilities = Api::GetReactionReportCapabilities(
-			data.group,
-			_peer);
-		if (capabilities.canReport) {
-			result = makeReportReactionSection(data, capabilities.canBan);
+		if (base::IsCtrlPressed() || mouse == Qt::MiddleButton) {
+			openInWindow();
+		} else {
+			openInCurrent();
 		}
-	}, [](const auto &) {});
-	return result;
-}
-
-Section DetailsFiller::makeDeleteReactionSection(GroupReactionOrigin data) {
-	const auto parent = _stack->layout();
-	const auto peer = _peer;
-	const auto controller = _controller->parentController();
-	auto wrap = object_ptr<Ui::SlideWrap<Ui::VerticalLayout>>(
-		parent,
-		object_ptr<Ui::VerticalLayout>(parent));
-	const auto raw = wrap.data();
-	auto shown = rpl::single(true);
-	raw->toggleOn(rpl::duplicate(shown));
-	AddMainButton(
+	};
+	raw->toggleOn(rpl::duplicate(viewChannelVisible));
+	const auto button = AddMainButton(
 		raw->entity(),
-		tr::lng_context_delete_this_reaction(),
-		std::move(shown),
-		[=] {
-			HistoryView::Reactions::ShowModerateReactionBox(
-				controller,
-				data.group,
-				data.messageId,
-				peer);
-		},
+		tr::lng_profile_view_channel(),
+		std::move(viewChannelVisible),
+		std::move(viewChannel),
 		nullptr,
-		nullptr,
-		st::infoMainButtonAttention);
-	return Section{
+		nullptr);
+	button->setAcceptBoth();
+	button->addClickHandler([=](Qt::MouseButton mouse) {
+		if (mouse != Qt::RightButton) {
+			return;
+		}
+		state->menu = base::make_unique_q<Ui::PopupMenu>(
+			button,
+			st::popupMenuWithIcons);
+		state->menu->addAction(
+			tr::lng_context_new_window(tr::now),
+			[=] {
+				base::call_delayed(
+					st::popupMenuWithIcons.showDuration,
+					crl::guard(button, openInWindow));
+			},
+			&st::menuIconNewWindow);
+		state->menu->popup(QCursor::pos());
+	});
+	return BlockPart{
 		.widget = std::move(wrap),
 		.shown = raw->toggledValue(),
 	};
 }
 
-Section DetailsFiller::makeReportReactionSection(
-		GroupReactionOrigin data,
-		bool ban) {
-	const auto parent = _stack->layout();
-	const auto peer = _peer;
-	const auto controller = _controller->parentController();
-	const auto forceHidden = std::make_shared<rpl::variable<bool>>(false);
-	const auto user = peer->asUser();
-	auto wrap = object_ptr<Ui::SlideWrap<Ui::VerticalLayout>>(
-		parent,
-		object_ptr<Ui::VerticalLayout>(parent));
-	const auto raw = wrap.data();
-	auto shown = user
-		? rpl::combine(
-			Info::Profile::IsContactValue(user),
-			forceHidden->value(),
-			!rpl::mappers::_1 && !rpl::mappers::_2
-		) | rpl::type_erased
-		: (forceHidden->value() | rpl::map(!rpl::mappers::_1));
-	const auto sent = [=] {
-		*forceHidden = true;
-	};
-	raw->toggleOn(rpl::duplicate(shown));
-	AddMainButton(
-		raw->entity(),
-		(ban
-			? tr::lng_report_and_ban()
-			: tr::lng_report_reaction()),
-		std::move(shown),
-		[=] { controller->show(
-			Box(ReportReactionBox, controller, peer, data, ban, sent)); },
-		nullptr,
-		nullptr,
-		st::infoMainButtonAttention);
-	return Section{
-		.widget = std::move(wrap),
-		.shown = raw->toggledValue(),
-	};
-}
+BlockPart DetailsFiller::makeCommunityLink(not_null<PeerData*> peer) {
+	const auto parent = _blocks.layout();
 
-Section DetailsFiller::makeCommunityLink(not_null<PeerData*> peer) {
-	const auto parent = _stack->layout();
 	auto wrap = object_ptr<Ui::SlideWrap<Ui::VerticalLayout>>(
 		parent,
 		object_ptr<Ui::VerticalLayout>(parent));
@@ -1247,7 +1694,7 @@ Section DetailsFiller::makeCommunityLink(not_null<PeerData*> peer) {
 	}
 
 	raw->toggle(true, anim::type::instant);
-	return Section{
+	return BlockPart{
 		.widget = std::move(wrap),
 		.shown = raw->toggledValue(),
 	};
@@ -1271,15 +1718,16 @@ void DetailsFiller::addCommunityHiddenNote() {
 		});
 	}) | rpl::flatten_latest() | rpl::distinct_until_changed();
 
-	_stack->addTextSeparator(
-		tr::lng_community_hidden_chat_about(tr::marked),
-		std::move(shown));
+	_blocks.addAbout({
+		.text = tr::lng_community_hidden_chat_about(tr::marked),
+		.shown = std::move(shown),
+	});
 }
 
-Section DetailsFiller::makeTopicsList(not_null<Data::Forum*> forum) {
+BlockPart DetailsFiller::makeTopicsList(not_null<Data::Forum*> forum) {
 	using namespace rpl::mappers;
 
-	const auto parent = _stack->layout();
+	const auto parent = _blocks.layout();
 	auto wrap = object_ptr<Ui::SlideWrap<Ui::VerticalLayout>>(
 		parent,
 		object_ptr<Ui::VerticalLayout>(parent));
@@ -1302,7 +1750,7 @@ Section DetailsFiller::makeTopicsList(not_null<Data::Forum*> forum) {
 	};
 	raw->toggleOn(rpl::duplicate(showTopicsVisible));
 	AddMainButton(
-		card,
+		raw->entity(),
 		(forum->peer()->isBot()
 			? tr::lng_bot_show_threads_list()
 			: tr::lng_forum_show_topics_list()),
@@ -1310,26 +1758,25 @@ Section DetailsFiller::makeTopicsList(not_null<Data::Forum*> forum) {
 		callback,
 		nullptr,
 		nullptr);
-	return Section{
+	return BlockPart{
 		.widget = std::move(wrap),
 		.shown = raw->toggledValue(),
 	};
 }
 
-void DetailsFiller::buildSections() {
+void DetailsFiller::buildBlocks() {
 	Expects(!_topic || !_topic->creating());
 
 	if (const auto user = _sublist ? nullptr : _peer->asUser()) {
-		_stack->add(FAUi::MakeLastFmCard(_controller, user, _stack->layout()));
-		_stack->add(makePersonalChannel(user));
-		_stack->addPlainSeparator();
+		_blocks.add(FAUi::MakeLastFmCard(_controller, user, _blocks.layout()));
+		_blocks.add(makePersonalChannel(user));
+		_blocks.addSeparator();
 	}
 	if (Data::PeerLinkedCommunityId(_peer)) {
-		_stack->add(makeCommunityLink(_peer));
+		_blocks.add(makeCommunityLink(_peer));
 		addCommunityHiddenNote();
-		_stack->addPlainSeparator();
 	}
-	_stack->add(FAUi::MakeProfileInfo(_controller, _peer, _topic, _stack->layout()));
+	_blocks.add(FAUi::MakeProfileInfo(_controller, _peer, _topic, _blocks.layout()));
 	if (const auto user = _peer->asUser()) {
 		addBotVerify();
 		if (const auto info = user->botInfo.get()) {
@@ -1337,44 +1784,50 @@ void DetailsFiller::buildSections() {
 				addMainApp(user);
 			}
 			if (info->canManageEmojiStatus) {
-				_stack->add(makeBotPermissions(user));
+				_blocks.addSeparator();
+				_blocks.add(makeBotPermissions(user));
 			}
 			if (const auto id = user->botManagerId()) {
 				if (const auto mgr = user->owner().userLoaded(id)) {
 					addManagedBotFooter(mgr);
 				}
 			}
+			if (!_topic && !_sublist) {
+				_blocks.addSeparator();
+				_blocks.add(makeInviteToBot(user));
+			}
 		}
 		if (!_sublist) {
 			auto reactionSection = makeReportOrDeleteReaction();
 			if (reactionSection.widget) {
-				_stack->add(std::move(reactionSection));
+				_blocks.add(std::move(reactionSection));
 			}
 		}
 	} else if (const auto channel = _peer->asChannel()) {
 		addBotVerify();
+
 		if (const auto forum = channel->forum()) {
-			_stack->add(makeTopicsList(forum));
+			_blocks.add(makeTopicsList(forum));
 		}
 	}
 }
 
 ActionsFiller::ActionsFiller(
 	not_null<Controller*> controller,
-	not_null<Ui::RpWidget*> parent,
-	not_null<PeerData*> peer,
-	Ui::MultiSlideTracker *tracker)
+	Ui::VerticalBlocks blocks,
+	not_null<PeerData*> peer)
 : _controller(controller)
-, _parent(parent)
-, _peer(peer)
-, _tracker(tracker) {
+, _blocks(blocks)
+, _peer(peer) {
 }
 
-void ActionsFiller::fillInto(not_null<Ui::VerticalLayout*> card) {
-	_card = card;
-	if (auto user = _peer->asUser()) {
-		fillUserActions(user);
-	}
+void ActionsFiller::startPart() {
+	_wrap = _blocks.add(object_ptr<Ui::VerticalLayout>(_blocks.layout()));
+}
+
+void ActionsFiller::startBlock() {
+	_blocks.addSeparator();
+	startPart();
 }
 
 void ActionsFiller::addAffiliateProgram(not_null<UserData*> user) {
@@ -1382,10 +1835,12 @@ void ActionsFiller::addAffiliateProgram(not_null<UserData*> user) {
 		return;
 	}
 
-	const auto wrap = _card->add(
+	const auto parent = _blocks.layout();
+	_blocks.addSeparator();
+	const auto wrap = _blocks.add(
 		object_ptr<Ui::SlideWrap<Ui::VerticalLayout>>(
-			_card,
-			object_ptr<Ui::VerticalLayout>(_card)));
+			parent,
+			object_ptr<Ui::VerticalLayout>(parent)));
 	const auto inner = wrap->entity();
 	auto program = user->session().changes().peerFlagsValue(
 		user,
@@ -1433,16 +1888,6 @@ void ActionsFiller::addAffiliateProgram(not_null<UserData*> user) {
 		recipients->open,
 		st::infoSharedMediaCountButton,
 		{ .icon = &st::menuIconSharing }));
-	Ui::AddSkip(inner);
-	Ui::AddDividerText(
-		inner,
-		tr::lng_manage_peer_bot_star_ref_about(
-			lt_bot,
-			rpl::single(TextWithEntities{ user->name() }),
-			lt_amount,
-			rpl::duplicate(commission) | rpl::map(tr::marked),
-			tr::rich));
-	Ui::AddSkip(inner);
 
 	wrap->toggleOn(std::move(
 		program
@@ -1450,32 +1895,34 @@ void ActionsFiller::addAffiliateProgram(not_null<UserData*> user) {
 		return program.commission > 0;
 	}));
 	wrap->finishAnimating();
-	if (_tracker) {
-		_tracker->track(wrap);
-	}
+
+	_blocks.addAbout({
+		.text = tr::lng_manage_peer_bot_star_ref_about(
+			lt_bot,
+			rpl::single(TextWithEntities{ user->name() }),
+			lt_amount,
+			std::move(commission) | rpl::map(tr::marked),
+			tr::rich),
+	});
 }
 
 void ActionsFiller::addBalanceActions(not_null<UserData*> user) {
-	const auto wrap = _card->add(
+	const auto parent = _blocks.layout();
+	_blocks.addSeparator();
+	const auto wrap = _blocks.add(
 		object_ptr<Ui::SlideWrap<Ui::VerticalLayout>>(
-			_card,
-			object_ptr<Ui::VerticalLayout>(_card)));
+			parent,
+			object_ptr<Ui::VerticalLayout>(parent)));
 	const auto inner = wrap->entity();
 	Ui::AddSubsectionTitle(inner, tr::lng_manage_peer_bot_balance());
 	auto currencyBalance = AddCurrencyAction(user, inner, _controller);
 	auto creditsBalance = AddCreditsAction(user, inner, _controller);
-	Ui::AddSkip(inner);
-	Ui::AddDivider(inner);
-	Ui::AddSkip(inner);
 	wrap->toggleOn(
 		rpl::combine(
 			std::move(currencyBalance),
 			std::move(creditsBalance)
 		) | rpl::map((rpl::mappers::_1 > CreditsAmount(0))
 			|| (rpl::mappers::_2 > CreditsAmount(0))));
-	if (_tracker) {
-		_tracker->track(wrap);
-	}
 }
 
 void ActionsFiller::addInviteToGroupAction(not_null<UserData*> user) {
@@ -1484,39 +1931,25 @@ void ActionsFiller::addInviteToGroupAction(not_null<UserData*> user) {
 	};
 	const auto controller = _controller->parentController();
 	AddActionButton(
-		_card,
+		_wrap,
 		InviteToChatButton(user) | rpl::filter(notEmpty),
 		InviteToChatButton(user) | rpl::map(notEmpty),
 		[=] { AddBotToGroupBoxController::Start(controller, user); },
-		&st::infoIconAddMember,
-		st::infoSharedMediaButton,
-		_tracker);
-	const auto about = _card->add(
-		object_ptr<Ui::SlideWrap<Ui::VerticalLayout>>(
-			_card,
-			object_ptr<Ui::VerticalLayout>(_card)));
-	about->toggleOn(InviteToChatAbout(user) | rpl::map(notEmpty));
-	Ui::AddSkip(about->entity());
-	Ui::AddDividerText(
-		about->entity(),
-		InviteToChatAbout(user) | rpl::filter(notEmpty));
-	Ui::AddSkip(about->entity());
-	about->finishAnimating();
-	if (_tracker) {
-		_tracker->track(about);
-	}
+		&st::infoIconAddMember);
+	_blocks.addNote({
+		.text = InviteToChatAbout(user) | rpl::map(tr::marked),
+	});
+	startPart();
 }
 
 void ActionsFiller::addShareContactAction(not_null<UserData*> user) {
 	const auto controller = _controller->parentController();
 	AddActionButton(
-		_card,
+		_wrap,
 		tr::lng_info_share_contact(),
 		CanShareContactValue(user),
 		[=] { Window::PeerMenuShareContactBox(controller, user); },
-		&st::infoIconShare,
-		st::infoSharedMediaButton,
-		_tracker);
+		&st::infoIconShare);
 }
 
 void ActionsFiller::addEditContactAction(not_null<UserData*> user) {
@@ -1528,43 +1961,35 @@ void ActionsFiller::addEditContactAction(not_null<UserData*> user) {
 		controller->window().show(Box(EditContactBox, controller, user));
 	};
 	AddActionButton(
-		_card,
+		_wrap,
 		tr::lng_info_edit_contact(),
 		IsContactValue(user),
 		edit,
-		&st::infoIconEdit,
-		st::infoSharedMediaButton,
-		_tracker);
+		&st::infoIconEdit);
 }
 
 void ActionsFiller::addDeleteContactAction(not_null<UserData*> user) {
 	const auto controller = _controller->parentController();
 	AddActionButton(
-		_card,
+		_wrap,
 		tr::lng_info_delete_contact(),
 		IsContactValue(user),
 		[=] { Window::PeerMenuDeleteContact(controller, user); },
-		&st::infoIconDelete,
-		st::infoSharedMediaButton,
-		_tracker);
+		&st::infoIconDelete);
 }
 
 void ActionsFiller::addFastButtonsMode(not_null<UserData*> user) {
 	Expects(user->isBot());
 
 	const auto bots = &user->session().fastButtonsBots();
-	const auto button = _card->add(object_ptr<Ui::SettingsButton>(
-		_card,
+	const auto button = _wrap->add(object_ptr<Ui::SettingsButton>(
+		_wrap,
 		rpl::single(u"Fast buttons mode"_q),
 		st::infoSharedMediaButton));
 	object_ptr<Info::Profile::FloatingIcon>(
 		button,
 		st::infoIconMediaBot,
 		st::infoSharedMediaButtonIconPosition);
-
-	AddSkip(_card);
-	AddDivider(_card);
-	AddSkip(_card);
 
 	button->toggleOn(bots->enabledValue(user));
 	button->toggledValue(
@@ -1573,6 +1998,8 @@ void ActionsFiller::addFastButtonsMode(not_null<UserData*> user) {
 	}) | rpl::on_next([=](bool value) {
 		bots->setEnabled(user, value);
 	}, button->lifetime());
+
+	startBlock();
 }
 
 void ActionsFiller::addBotCommandActions(not_null<UserData*> user) {
@@ -1624,7 +2051,7 @@ void ActionsFiller::addBotCommandActions(not_null<UserData*> user) {
 			const QString &command,
 			const style::icon *icon = nullptr) {
 		AddActionButton(
-			_card,
+			_wrap,
 			std::move(text),
 			hasBotCommandValue(command),
 			[=] { sendBotCommand(command); },
@@ -1653,11 +2080,14 @@ void ActionsFiller::addBotCommandActions(not_null<UserData*> user) {
 			}
 		}
 		if (!sendBotCommand(u"privacy"_q)) {
-			openUrl(tr::lng_profile_bot_privacy_url(tr::now));
+			HiddenUrlClickHandler::OpenTranslatedWithIv(
+				&user->session(),
+				tr::lng_profile_bot_privacy_url,
+				makeOtherContext());
 		}
 	};
 	AddActionButton(
-		_card,
+		_wrap,
 		tr::lng_profile_bot_privacy(),
 		rpl::single(true),
 		openPrivacyPolicy,
@@ -1671,13 +2101,12 @@ void ActionsFiller::addReportAction() {
 		ShowReportMessageBox(controller->uiShow(), peer, {}, {});
 	};
 	AddActionButton(
-		_card,
+		_wrap,
 		tr::lng_profile_report(),
 		rpl::single(true),
 		report,
 		&st::infoIconReport,
-		st::infoBlockButton,
-		_tracker);
+		st::infoBlockButton);
 }
 
 void ActionsFiller::addBlockAction(not_null<UserData*> user) {
@@ -1700,7 +2129,7 @@ void ActionsFiller::addBlockAction(not_null<UserData*> user) {
 				: tr::lng_profile_block_user)();
 		}
 	}) | rpl::flatten_latest(
-		) | rpl::start_spawning(_card->lifetime());
+	) | rpl::start_spawning(_wrap->lifetime());
 
 	auto toggleOn = rpl::duplicate(
 		text
@@ -1726,19 +2155,58 @@ void ActionsFiller::addBlockAction(not_null<UserData*> user) {
 		}
 	};
 	AddActionButton(
-		_card,
+		_wrap,
 		rpl::duplicate(text),
 		std::move(toggleOn),
 		std::move(callback),
 		&st::infoIconBlock,
-		st::infoBlockButton,
-		_tracker);
+		st::infoBlockButton);
+}
+
+void ActionsFiller::addLeaveChannelAction(not_null<ChannelData*> channel) {
+	Expects(_controller->parentController());
+
+	AddActionButton(
+		_wrap,
+		tr::lng_profile_leave_channel(),
+		AmInChannelValue(channel),
+		Window::DeleteAndLeaveHandler(
+			_controller->parentController(),
+			channel),
+		&st::infoIconLeave);
+}
+
+void ActionsFiller::addJoinChannelAction(
+		not_null<ChannelData*> channel) {
+	using namespace rpl::mappers;
+	auto joinVisible = AmInChannelValue(channel)
+		| rpl::map(!_1)
+		| rpl::start_spawning(_wrap->lifetime());
+	AddActionButton(
+		_wrap,
+		tr::lng_profile_join_channel(),
+		rpl::duplicate(joinVisible),
+		[=] { channel->session().api().joinChannel(channel); },
+		&st::infoIconAddMember);
+	_wrap->add(object_ptr<Ui::SlideWrap<Ui::FixedHeightWidget>>(
+		_wrap,
+		CreateSkipWidget(
+			_wrap,
+			st::infoBlockButtonSkip))
+	)->setDuration(
+		st::infoSlideDuration
+	)->toggleOn(
+		rpl::duplicate(joinVisible)
+	);
 }
 
 void ActionsFiller::fillUserActions(not_null<UserData*> user) {
 	if (user->isBot()) {
 		addAffiliateProgram(user);
 		addBalanceActions(user);
+	}
+	startBlock();
+	if (user->isBot()) {
 		addInviteToGroupAction(user);
 	}
 	addShareContactAction(user);
@@ -1748,6 +2216,7 @@ void ActionsFiller::fillUserActions(not_null<UserData*> user) {
 	}
 	if (CanReportBot(user)) {
 		addBotCommandActions(user);
+		_wrap->add(CreateSkipWidget(_wrap, st::infoBlockButtonSkip));
 		addReportAction();
 	}
 	if (!user->isSelf() && !user->isSupport() && !user->isVerifyCodes()) {
@@ -1755,30 +2224,37 @@ void ActionsFiller::fillUserActions(not_null<UserData*> user) {
 	}
 }
 
-object_ptr<Ui::RpWidget> ActionsFiller::fill() {
-	return { nullptr };
+void ActionsFiller::fillChannelActions(
+		not_null<ChannelData*> channel) {
+	startBlock();
+	addJoinChannelAction(channel);
+	addLeaveChannelAction(channel);
+	if (!channel->amCreator()) {
+		addReportAction();
+	}
+}
+
+void ActionsFiller::fill() {
+	if (const auto user = _peer->asUser()) {
+		fillUserActions(user);
+	} else if (const auto channel = _peer->asChannel()) {
+		if (!channel->isMegagroup()) {
+			fillChannelActions(channel);
+		}
+	}
 }
 
 } // namespace
 
-void SetupUserActions(
-		not_null<Ui::VerticalLayout*> container,
-		not_null<Controller*> controller,
-		not_null<UserData*> user,
-		Ui::MultiSlideTracker &tracker) {
-	ActionsFiller filler(controller, container, user, &tracker);
-	filler.fillInto(container);
-}
-
 const char kOptionShowPeerIdBelowAbout[] = "show-peer-id-below-about";
 const char kOptionShowChannelJoinedBelowAbout[] = "show-channel-joined-below-about";
 
-object_ptr<Ui::RpWidget> SetupActions(
+void AddActionsBlocks(
+		Ui::VerticalBlocks blocks,
 		not_null<Controller*> controller,
-		not_null<Ui::RpWidget*> parent,
 		not_null<PeerData*> peer) {
-	ActionsFiller filler(controller, parent, peer);
-	return filler.fill();
+	ActionsFiller filler(controller, blocks, peer);
+	filler.fill();
 }
 
 void SetupAddChannelMember(
@@ -1818,7 +2294,7 @@ object_ptr<Ui::RpWidget> SetupChannelMembersAndManage(
 	auto result = object_ptr<Ui::SlideWrap<Ui::VerticalLayout>>(
 		parent,
 		object_ptr<Ui::VerticalLayout>(parent));
-	const auto content = FAUi::CreateCardContainer(result->entity(), 6, 6);
+	result->entity()->add(CreateSkipWidget(result));
 
 	auto membersShown = rpl::combine(
 		MembersCountValue(channel),
@@ -1835,10 +2311,10 @@ object_ptr<Ui::RpWidget> SetupChannelMembersAndManage(
 			Info::Section::Type::Members));
 	};
 
-	const auto membersWrap = content->add(
+	const auto membersWrap = result->entity()->add(
 		object_ptr<Ui::SlideWrap<Ui::VerticalLayout>>(
-			content,
-			object_ptr<Ui::VerticalLayout>(content)));
+			result->entity(),
+			object_ptr<Ui::VerticalLayout>(result->entity())));
 	membersWrap->setDuration(
 		st::infoSlideDuration
 	)->toggleOn(rpl::duplicate(membersShown));
@@ -1878,10 +2354,10 @@ object_ptr<Ui::RpWidget> SetupChannelMembersAndManage(
 			ParticipantsBoxController::Role::Admins);
 	};
 
-	const auto adminsWrap = content->add(
+	const auto adminsWrap = result->entity()->add(
 		object_ptr<Ui::SlideWrap<Ui::VerticalLayout>>(
-			content,
-			object_ptr<Ui::VerticalLayout>(content)));
+			result->entity(),
+			object_ptr<Ui::VerticalLayout>(result->entity())));
 	adminsWrap->setDuration(
 		st::infoSlideDuration
 	)->toggleOn(rpl::duplicate(adminsShown));
@@ -1904,10 +2380,10 @@ object_ptr<Ui::RpWidget> SetupChannelMembersAndManage(
 		|| (channel->flags() & ChannelDataFlag::CanViewCreditsRevenue)
 		|| (channel->loadedStatus() != ChannelData::LoadedStatus::Full);
 	if (canViewBalance) {
-		const auto balanceWrap = content->add(
+		const auto balanceWrap = result->entity()->add(
 			object_ptr<Ui::SlideWrap<Ui::VerticalLayout>>(
-				content,
-				object_ptr<Ui::VerticalLayout>(content)));
+				result->entity(),
+				object_ptr<Ui::VerticalLayout>(result->entity())));
 		auto refreshed = channel->session().credits().refreshedByPeerId(
 			channel->id);
 		auto creditsValue = rpl::single(
@@ -1990,86 +2466,34 @@ object_ptr<Ui::RpWidget> SetupChannelMembersAndManage(
 			st::infoChannelAdminsIconPosition);
 	}
 
-	auto joinVisible = AmInChannelValue(channel)
-		| rpl::map(!_1)
-		| rpl::start_spawning(content->lifetime());
-	AddActionButton(
-		content,
-		tr::lng_profile_join_channel(),
-		rpl::duplicate(joinVisible),
-		[=] { channel->session().api().joinChannel(channel); },
-		&st::infoIconAddMember);
-
-	AddActionButton(
-		content,
-		tr::lng_profile_leave_channel(),
-		AmInChannelValue(channel),
-		Window::DeleteAndLeaveHandler(
-			controller->parentController(),
-			channel),
-		&st::infoIconLeave);
-
-	if (!channel->amCreator()) {
-		const auto report = [=] {
-			ShowReportMessageBox(
-				controller->parentController()->uiShow(),
-				channel,
-				{},
-				{});
-		};
-		AddActionButton(
-			content,
-			tr::lng_profile_report(),
-			rpl::single(true),
-			report,
-			&st::infoIconReport,
-			st::infoBlockButton);
-	}
-
-	result->setDuration(st::infoSlideDuration)->toggleOn(rpl::single(true));
+	result->setDuration(st::infoSlideDuration)->toggleOn(
+		rpl::combine(
+			std::move(membersShown),
+			std::move(adminsShown)
+		) | rpl::map(rpl::mappers::_1 || rpl::mappers::_2));
 
 	result->entity()->add(CreateSkipWidget(result));
 
 	return result;
 }
 
-void BuildProfileDetailsSections(
-		SectionStack &stack,
+void AddDetailsBlocks(
+		Ui::VerticalBlocks blocks,
 		not_null<Controller*> controller,
 		not_null<PeerData*> peer,
 		Data::ForumTopic *topic,
 		Data::SavedSublist *sublist,
 		Origin origin) {
 	if (topic) {
-		DetailsFiller filler(controller, &stack, topic);
-		filler.buildSections();
+		DetailsFiller filler(controller, blocks, topic);
+		filler.buildBlocks();
 	} else if (sublist) {
-		DetailsFiller filler(controller, &stack, sublist);
-		filler.buildSections();
+		DetailsFiller filler(controller, blocks, sublist);
+		filler.buildBlocks();
 	} else {
-		DetailsFiller filler(controller, &stack, peer, origin);
-		filler.buildSections();
+		DetailsFiller filler(controller, blocks, peer, origin);
+		filler.buildBlocks();
 	}
-}
-
-void AddDetails(
-		not_null<Ui::VerticalLayout*> container,
-		not_null<Controller*> controller,
-		not_null<PeerData*> peer,
-		Data::ForumTopic *topic,
-		Data::SavedSublist *sublist,
-		Origin origin) {
-	auto layout = object_ptr<Ui::VerticalLayout>(container);
-	auto stack = SectionStack(layout.data());
-	BuildProfileDetailsSections(
-		stack,
-		controller,
-		peer,
-		topic,
-		sublist,
-		origin);
-	stack.finalize();
-	container->add(std::move(layout));
 }
 
 } // namespace Profile

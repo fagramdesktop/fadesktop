@@ -11,9 +11,9 @@ https://github.com/fagramdesktop/fadesktop/blob/dev/LEGAL
 
 #include "ui/userpic_view.h"
 
+#include "ui/image/image_prepare.h"
 #include "ui/empty_userpic.h"
 #include "ui/painter.h"
-#include "ui/image/image_prepare.h"
 
 #include <cmath>
 

@@ -9,6 +9,7 @@ https://github.com/fagramdesktop/fadesktop/blob/dev/LEGAL
 
 #include "data/data_document.h"
 #include "lang/lang_keys.h"
+
 #include "styles/style_media_view.h"
 
 namespace Layout {

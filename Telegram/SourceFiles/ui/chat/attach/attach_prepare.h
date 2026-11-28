@@ -7,8 +7,8 @@ https://github.com/fagramdesktop/fadesktop/blob/dev/LEGAL
 */
 #pragma once
 
-#include "editor/photo_editor_common.h"
 #include "editor/video/video_editor_common.h"
+#include "editor/photo_editor_common.h"
 #include "ui/chat/attach/attach_send_files_way.h"
 #include "ui/rect_part.h"
 
@@ -66,6 +66,7 @@ struct PreparedFileArchive {
 	QString folder;
 	QString root;
 	QStringList paths;
+	QStringList names;
 };
 
 struct PreparedFile {
@@ -118,9 +119,11 @@ struct PreparedFile {
 	Type type = Type::File;
 	crl::time ttlSeconds = 0;
 	bool spoiler = false;
+	bool selected = false;
 	bool sendLargePhotos = false;
 	std::shared_ptr<Media::Encode::Job> animationJob;
 	std::shared_ptr<PreparedFileArchive> archive;
+	std::shared_ptr<const QString> temporaryPath;
 };
 
 [[nodiscard]] bool CanBeInAlbumType(PreparedFile::Type type, AlbumType album);
@@ -142,11 +145,6 @@ struct PreparedList {
 	}
 	PreparedList(PreparedList &&other) = default;
 	PreparedList &operator=(PreparedList &&other) = default;
-
-	[[nodiscard]] static PreparedList Reordered(
-		PreparedList &&list,
-		std::vector<int> order);
-	void mergeToEnd(PreparedList &&other, bool cutToAlbumSize = false);
 
 	[[nodiscard]] bool canAddCaption(bool compress) const;
 	[[nodiscard]] bool canMoveCaption(

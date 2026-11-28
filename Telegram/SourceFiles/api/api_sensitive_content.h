@@ -7,8 +7,8 @@ https://github.com/fagramdesktop/fadesktop/blob/dev/LEGAL
 */
 #pragma once
 
-#include "mtproto/sender.h"
 #include "base/timer.h"
+#include "mtproto/sender.h"
 
 class ApiWrap;
 

@@ -11,15 +11,16 @@ https://github.com/fagramdesktop/fadesktop/blob/dev/LEGAL
 
 #include "base/unixtime.h"
 #include "core/file_location.h"
+#include "data/data_file_origin.h"
 #include "data/data_peer.h"
 #include "data/data_user.h"
 #include "data/data_photo.h"
 #include "data/data_photo_media.h"
-#include "data/data_file_origin.h"
 #include "data/data_session.h"
-#include "dialogs/dialogs_entry.h"
 #include "dialogs/ui/dialogs_layout.h"
+#include "dialogs/dialogs_entry.h"
 #include "ui/painter.h"
+
 #include "styles/style_dialogs.h"
 
 namespace Dialogs::Ui {
@@ -144,7 +145,7 @@ void VideoUserpic::clipCallback(Media::Clip::Notification notification) {
 	case Notification::Reinit: {
 		if (_video->state() == State::Error) {
 			_video.setBad();
-		} else if (startReady()) {
+		} else if (!startReady()) {
 			_repaint();
 		}
 	} break;

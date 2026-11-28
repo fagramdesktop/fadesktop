@@ -11,8 +11,9 @@ https://github.com/fagramdesktop/fadesktop/blob/dev/LEGAL
 #include "ui/text/text_custom_emoji.h"
 #include "ui/animated_icon.h"
 #include "ui/ui_utility.h"
-#include "styles/style_info.h"
+
 #include "styles/style_chat.h"
+#include "styles/style_info.h"
 
 namespace Ui {
 namespace {

@@ -7,8 +7,8 @@ https://github.com/fagramdesktop/fadesktop/blob/dev/LEGAL
 */
 #pragma once
 
-#include "ui/abstract_button.h"
 #include "ui/effects/animations.h"
+#include "ui/abstract_button.h"
 #include "ui/rp_widget.h"
 
 namespace style {

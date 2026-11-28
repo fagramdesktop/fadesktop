@@ -10,10 +10,6 @@ https://github.com/fagramdesktop/fadesktop/blob/dev/LEGAL
 #include <rpl/producer.h>
 #include "base/enum_mask.h"
 
-namespace Data {
-struct MessagesResult;
-} // namespace Data
-
 namespace Storage {
 
 struct SparseIdsListResult;

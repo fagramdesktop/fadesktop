@@ -11,8 +11,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "iv/editor/iv_editor_page_blocks.h"
 #include "iv/editor/iv_editor_page_list.h"
 #include "iv/editor/iv_editor_page_path.h"
-#include "iv/iv_rich_page.h"
 #include "iv/markdown/iv_markdown_prepare.h"
+#include "iv/iv_rich_page.h"
 
 #include <memory>
 #include <optional>
@@ -199,6 +199,7 @@ public:
 		InsertBlockType type) const;
 	[[nodiscard]] bool isActiveTopLevelParagraph() const;
 	[[nodiscard]] bool isActiveTopLevelParagraphOrHeading() const;
+	[[nodiscard]] bool isActiveInsertableParagraph() const;
 	[[nodiscard]] bool hasActiveListItemSurface() const;
 	[[nodiscard]] bool hasActiveListItemExtraLine() const;
 	[[nodiscard]] bool activeSurfaceAllowsSeparateLineFormula() const;
@@ -241,6 +242,9 @@ public:
 	[[nodiscard]] std::optional<int> removeStructuralSelection(
 		const Markdown::PreparedEditSelection &selection,
 		bool forward);
+	[[nodiscard]] LeafPath shiftLeafAfterRemovedSelection(
+		const Markdown::PreparedEditSelection &selection,
+		LeafPath leaf) const;
 	[[nodiscard]] bool toggleTaskState(
 		const Markdown::PreparedEditListItemSource &source);
 	[[nodiscard]] bool toggleDetailsOpen(
@@ -338,8 +342,6 @@ public:
 	[[nodiscard]] std::optional<int> insertLeadingParagraphActive(
 		bool focusInserted);
 	void resyncAfterExternalRichPageMutation();
-	void insertHeading1AfterActive();
-	void insertBlockquoteAfterActive();
 	struct ActiveTextInsertContext {
 		TextWithEntities before;
 		TextWithEntities selected;
@@ -411,7 +413,6 @@ public:
 		replaceActiveTextSelectionWithText(
 			TextWithEntities text,
 			ActiveTextInsertContext context);
-	[[nodiscard]] bool insertPreparedBlockAfterActive(RichPage::Block block);
 	[[nodiscard]] bool insertPreparedBlocksAfterActive(
 		std::vector<RichPage::Block> blocks,
 		std::optional<ActiveTextInsertContext> context = std::nullopt);

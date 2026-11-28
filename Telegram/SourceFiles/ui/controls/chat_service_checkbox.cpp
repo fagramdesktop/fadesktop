@@ -9,6 +9,7 @@ https://github.com/fagramdesktop/fadesktop/blob/dev/LEGAL
 
 #include "ui/widgets/checkbox.h"
 #include "ui/painter.h"
+
 #include "styles/style_layers.h"
 
 #include <QCoreApplication>

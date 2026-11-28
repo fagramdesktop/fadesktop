@@ -8,6 +8,7 @@ https://github.com/fagramdesktop/fadesktop/blob/dev/LEGAL
 #include "ui/unread_badge_paint.h"
 
 #include "ui/ui_utility.h"
+
 #include "styles/style_dialogs.h"
 
 namespace Ui {

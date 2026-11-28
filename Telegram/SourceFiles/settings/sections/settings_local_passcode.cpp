@@ -7,8 +7,8 @@ https://github.com/fagramdesktop/fadesktop/blob/dev/LEGAL
 */
 #include "settings/sections/settings_local_passcode.h"
 
-#include "base/platform/base_platform_last_input.h"
 #include "base/platform/base_platform_info.h"
+#include "base/platform/base_platform_last_input.h"
 #include "base/openssl_help.h"
 #include "base/system_unlock.h"
 #include "base/timer.h"
@@ -26,20 +26,21 @@ https://github.com/fagramdesktop/fadesktop/blob/dev/LEGAL
 #include "settings/settings_builder.h"
 #include "settings/settings_common.h"
 #include "storage/storage_domain.h"
-#include "ui/vertical_list.h"
 #include "ui/boxes/confirm_box.h"
 #include "ui/layers/generic_box.h"
 #include "ui/toast/toast.h"
-#include "ui/widgets/buttons.h"
 #include "ui/widgets/fields/password_input.h"
+#include "ui/widgets/buttons.h"
 #include "ui/widgets/labels.h"
 #include "ui/widgets/passcode_strength_meter.h"
-#include "ui/wrap/vertical_layout.h"
 #include "ui/wrap/slide_wrap.h"
+#include "ui/wrap/vertical_layout.h"
+#include "ui/vertical_list.h"
 #include "wallet/wallet_key_protection.h"
 #include "wallet/wallet_session.h"
 #include "wallet/wallet_vault.h"
 #include "window/window_session_controller.h"
+
 #include "styles/style_boxes.h"
 #include "styles/style_layers.h"
 #include "styles/style_menu_icons.h"
@@ -1357,6 +1358,7 @@ void BuildManageContent(
 
 	struct State {
 		rpl::event_stream<> autoLockBoxClosing;
+		rpl::event_stream<bool> appLockClicks;
 		rpl::event_stream<bool> appLockToggles;
 		rpl::variable<bool> appLockOn;
 		rpl::variable<bool> walletDependent;
@@ -1402,14 +1404,23 @@ void BuildManageContent(
 		.id = u"passcode/lock-app"_q,
 		.title = tr::lng_settings_passcode_lock_app(),
 		.icon = { &st::menuIconPermissions },
-		.toggled = rpl::merge(
-			state->appLockOn.value(),
-			state->appLockToggles.events()),
 		.keywords = { u"lock"_q, u"launch"_q, u"startup"_q },
 		.shown = state->walletDependent.value(),
 	});
 	if (lockApp) {
 		const auto weak = base::make_weak(container);
+
+		lockApp->toggleOn(
+			rpl::merge(
+				state->appLockOn.value(),
+				state->appLockToggles.events(),
+				state->appLockClicks.events()),
+			true);
+		lockApp->setClickedCallback([=] {
+			if (!lockApp->isDisabled()) {
+				state->appLockClicks.fire(!lockApp->toggled());
+			}
+		});
 
 		section->busyValue(
 		) | rpl::on_next([=](bool busy) {

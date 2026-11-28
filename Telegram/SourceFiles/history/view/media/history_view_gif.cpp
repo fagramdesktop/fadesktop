@@ -7,63 +7,65 @@ https://github.com/fagramdesktop/fadesktop/blob/dev/LEGAL
 */
 #include "history/view/media/history_view_gif.h"
 
-#include "apiwrap.h"
 #include "api/api_transcribes.h"
-#include "lang/lang_keys.h"
-#include "mainwindow.h"
-#include "main/main_session.h"
-#include "main/main_session_settings.h"
-#include "media/audio/media_audio.h"
-#include "media/clip/media_clip_reader.h"
-#include "media/media_common.h"
-#include "media/player/media_player_instance.h"
-#include "media/streaming/media_streaming_instance.h"
-#include "media/streaming/media_streaming_player.h"
-#include "media/streaming/media_streaming_utility.h"
-#include "media/view/media_view_open_common.h"
-#include "media/view/media_view_playback_progress.h"
-#include "ui/boxes/confirm_box.h"
-#include "ui/painter.h"
-#include "ui/rect.h"
-#include "history/history_item_components.h"
-#include "history/history_item.h"
-#include "history/history.h"
-#include "history/view/history_view_element.h"
-#include "history/view/history_view_message.h"
-#include "history/view/history_view_cursor_state.h"
-#include "history/view/history_view_reply.h"
-#include "history/view/history_view_transcribe_button.h"
+#include "apiwrap.h"
+#include "core/application.h" // Application::showDocument.
+#include "core/core_settings.h"
+#include "data/data_document.h"
+#include "data/data_document_media.h"
+#include "data/data_file_click_handler.h"
+#include "data/data_file_origin.h"
+#include "data/data_photo.h"
+#include "data/data_photo_media.h"
+#include "data/data_session.h"
+#include "data/data_stories.h"
+#include "data/data_streaming.h"
+#include "data/data_web_page.h"
 #include "history/view/media/history_view_document.h" // TTLVoiceStops
 #include "history/view/media/history_view_ephemeral_plate.h"
 #include "history/view/media/history_view_media_common.h"
 #include "history/view/media/history_view_media_spoiler.h"
 #include "history/view/media/history_view_video_message_seek.h"
 #include "history/view/media/history_view_video_status.h"
-#include "window/window_session_controller.h"
-#include "core/application.h" // Application::showDocument.
-#include "core/core_settings.h"
+#include "history/view/history_view_cursor_state.h"
+#include "history/view/history_view_element.h"
+#include "history/view/history_view_message.h"
+#include "history/view/history_view_reply.h"
+#include "history/view/history_view_transcribe_button.h"
+#include "history/history.h"
+#include "history/history_item.h"
+#include "history/history_item_components.h"
+#include "lang/lang_keys.h"
+#include "main/main_session.h"
+#include "main/main_session_settings.h"
+#include "mainwindow.h"
+#include "media/audio/media_audio.h"
+#include "media/clip/media_clip_reader.h"
+#include "media/player/media_player_instance.h"
+#include "media/streaming/media_streaming_instance.h"
+#include "media/streaming/media_streaming_player.h"
+#include "media/streaming/media_streaming_utility.h"
+#include "media/view/media_view_open_common.h"
+#include "media/view/media_view_playback_progress.h"
+#include "media/media_common.h"
+#include "storage/storage_account.h"
+#include "ui/boxes/confirm_box.h"
 #include "ui/chat/attach/attach_prepare.h"
 #include "ui/chat/chat_style.h"
-#include "ui/image/image.h"
-#include "ui/text/format_values.h"
-#include "ui/grouped_layout.h"
-#include "ui/cached_round_corners.h"
-#include "ui/power_saving.h"
-#include "ui/ui_utility.h"
 #include "ui/effects/path_shift_gradient.h"
 #include "ui/effects/spoiler_mess.h"
-#include "data/data_photo.h"
-#include "data/data_photo_media.h"
-#include "data/data_session.h"
-#include "data/data_stories.h"
-#include "data/data_streaming.h"
-#include "data/data_document.h"
-#include "data/data_file_click_handler.h"
-#include "data/data_file_origin.h"
-#include "data/data_document_media.h"
-#include "data/data_web_page.h"
-#include "storage/storage_account.h"
 #include "fa/utils/telegram_helpers.h"
+
+#include "ui/image/image.h"
+#include "ui/text/format_values.h"
+#include "ui/cached_round_corners.h"
+#include "ui/grouped_layout.h"
+#include "ui/painter.h"
+#include "ui/power_saving.h"
+#include "ui/rect.h"
+#include "ui/ui_utility.h"
+#include "window/window_session_controller.h"
+
 #include "styles/style_chat.h"
 #include "styles/style_chat_style.h"
 
@@ -75,8 +77,7 @@ namespace {
 
 constexpr auto kMaxGifForwardedBarLines = 4;
 constexpr auto kUseNonBlurredThreshold = 240;
-constexpr auto kMaxInlineArea = 1920 * 1080;
-constexpr auto kMaxInstantViewInlineArea = 1920 * 1920;
+constexpr auto kMaxInlineArea = 1920 * 1920;
 constexpr auto kSeekPreviewInterval = crl::time(100);
 
 using ::Media::ValidFrameSize;
@@ -214,7 +215,6 @@ Gif::Gif(
 		const auto fullId = _realParent->fullId();
 		const auto &data = &_parent->data()->history()->owner();
 		const auto isOut = _parent->data()->out();
-		_parent->data()->removeFromSharedMediaIndex();
 		setDocumentLinks(_data, realParent, [=] {
 			auto lifetime = std::make_shared<rpl::lifetime>();
 			TTLVoiceStops(fullId) | rpl::on_next([=]() mutable {
@@ -336,18 +336,12 @@ DocumentData *Gif::ChooseInlineQuality(
 	return result;
 }
 
-int Gif::maxInlineArea() const {
-	return IsHostedInstantViewMedia(_parent)
-		? kMaxInstantViewInlineArea
-		: kMaxInlineArea;
-}
-
 bool Gif::canPlayInline() const {
 	return !_inlineOverCap
 		&& ChooseInlineQuality(
 			_data,
 			_realParent,
-			maxInlineArea(),
+			kMaxInlineArea,
 			Core::App().settings().videoQuality()) != nullptr;
 }
 
@@ -2536,7 +2530,7 @@ void Gif::createStreamedPlayer() {
 	const auto chosen = ChooseInlineQuality(
 		_data,
 		_realParent,
-		maxInlineArea(),
+		kMaxInlineArea,
 		quality);
 	if (!chosen || (_streamed && _streamed->chosen == chosen)) {
 		return;
@@ -2670,7 +2664,7 @@ void Gif::streamingReady(::Media::Streaming::Information &&info) {
 	const auto effective = measured.isEmpty()
 		? InlineFrameSize(chosen)
 		: measured;
-	if (!ValidFrameSize(effective, maxInlineArea())) {
+	if (!ValidFrameSize(effective, kMaxInlineArea)) {
 		// A document with no VideoData can't remember the measurement,
 		// so the refusal is remembered on the element instead. Such a
 		// document never has a quality list, so nothing to step down to.

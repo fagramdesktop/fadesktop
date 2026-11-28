@@ -48,6 +48,7 @@ enum class ActionType : uchar {
 	EditCover,
 	RemoveCover,
 	ChangePrice,
+	ReplyToForward,
 	Translate,
 };
 struct Action {

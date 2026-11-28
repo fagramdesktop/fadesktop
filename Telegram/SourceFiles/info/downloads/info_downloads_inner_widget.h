@@ -7,9 +7,9 @@ https://github.com/fagramdesktop/fadesktop/blob/dev/LEGAL
 */
 #pragma once
 
-#include "ui/rp_widget.h"
-#include "ui/widgets/scroll_area.h"
 #include "base/unique_qptr.h"
+#include "ui/widgets/scroll_area.h"
+#include "ui/rp_widget.h"
 
 namespace Ui {
 class VerticalLayout;

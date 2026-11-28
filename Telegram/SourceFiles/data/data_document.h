@@ -7,11 +7,11 @@ https://github.com/fagramdesktop/fadesktop/blob/dev/LEGAL
 */
 #pragma once
 
-#include "base/flags.h"
 #include "base/binary_guard.h"
-#include "data/data_types.h"
-#include "data/data_cloud_file.h"
+#include "base/flags.h"
 #include "core/file_location.h"
+#include "data/data_cloud_file.h"
+#include "data/data_types.h"
 
 class HistoryItem;
 class PhotoData;
@@ -235,7 +235,6 @@ public:
 
 	[[nodiscard]] bool hasVideoThumbnail() const;
 	[[nodiscard]] bool videoThumbnailLoading() const;
-	[[nodiscard]] bool videoThumbnailFailed() const;
 	void loadVideoThumbnail(Data::FileOrigin origin);
 	[[nodiscard]] const ImageLocation &videoThumbnailLocation() const;
 	[[nodiscard]] int videoThumbnailByteSize() const;

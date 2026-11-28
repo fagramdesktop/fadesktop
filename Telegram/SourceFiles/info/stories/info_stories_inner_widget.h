@@ -1,17 +1,18 @@
 /*
-This file is part of FAgram Desktop,
-the unofficial desktop client based on Telegram Desktop.
+This file is part of Telegram Desktop,
+the official desktop application for the Telegram messaging service.
 
 For license and copyright information please follow this link:
-https://github.com/fagramdesktop/fadesktop/blob/dev/LEGAL
+https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #pragma once
 
 #include "base/unique_qptr.h"
 #include "data/data_stories.h"
 #include "info/stories/info_stories_common.h"
-#include "ui/rp_widget.h"
 #include "ui/widgets/scroll_area.h"
+#include "ui/wrap/slide_wrap.h"
+#include "ui/rp_widget.h"
 
 namespace Data {
 struct StoryAlbum;
@@ -21,7 +22,6 @@ namespace Ui {
 class SubTabs;
 class PopupMenu;
 class VerticalLayout;
-class MultiSlideTracker;
 struct SubTabsReorderUpdate;
 } // namespace Ui
 
@@ -122,16 +122,11 @@ private:
 	void createAboutArchive();
 
 	void startTop();
-	void addArchiveButton(
-		not_null<Ui::VerticalLayout*> container,
-		Ui::MultiSlideTracker &tracker);
-	void addRecentButton(
-		not_null<Ui::VerticalLayout*> container,
-		Ui::MultiSlideTracker &tracker);
-	void addGiftsButton(
-		not_null<Ui::VerticalLayout*> container,
-		Ui::MultiSlideTracker &tracker);
-	void finalizeTop();
+	[[nodiscard]] object_ptr<Ui::SlideWrap<>> makePostButton();
+	[[nodiscard]] object_ptr<Ui::SlideWrap<>> makeArchiveButton();
+	[[nodiscard]] object_ptr<Ui::SlideWrap<>> makeRecentButton();
+	[[nodiscard]] object_ptr<Ui::SlideWrap<>> makeGiftsButton();
+	void finalizeTop(bool addAlbumsSkip = true);
 
 	void refreshAlbumsTabs();
 	void showMenuForAlbum(int id);
@@ -177,7 +172,6 @@ private:
 	rpl::variable<bool> _backToggles;
 	rpl::event_stream<> _backClicks;
 	rpl::event_stream<> _showFinished;
-	rpl::variable<std::optional<QColor>> _topBarColor;
 
 	Ui::VisibleRange _visibleRange;
 

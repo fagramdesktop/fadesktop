@@ -7,8 +7,8 @@ https://github.com/fagramdesktop/fadesktop/blob/dev/LEGAL
 */
 #include "ui/text/text_options.h"
 
-#include "styles/style_window.h"
 #include "styles/style_chat.h"
+#include "styles/style_window.h"
 
 namespace Ui {
 namespace {

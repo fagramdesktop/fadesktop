@@ -116,9 +116,12 @@ menuIconChatBubble: icon {{ "menu/chat_bubble", menuIconColor }};
 menuIconPhone: icon {{ "menu/phone", menuIconColor }};
 menuIconChannel: icon {{ "menu/channel", menuIconColor }};
 menuIconStoriesSavedSection: icon {{ "menu/stories_saved_section", menuIconColor }};
+menuIconStoryPost: icon {{ "menu/add_story", menuIconColor }};
+menuIconStoriesArchived: icon {{ "menu/stories_archived", menuIconColor }};
+menuIconStoriesPosted: icon {{ "menu/stories_posted", menuIconColor }};
 menuIconStoriesArchiveSection: icon {{ "menu/stories_archive_section", menuIconColor }};
 menuIconStoriesSave: icon {{ "menu/stories_save", menuIconColor }};
-menuIconStoriesArchive: icon {{ "menu/stories_archive", menuIconColor }};
+menuIconStoriesArchive: icon {{ "menu/archive", menuIconColor }};
 menuIconArchiveOpen: icon {{ "menu/archive_open", menuIconColor }};
 menuIconGroups: icon {{ "menu/groups", menuIconColor }};
 menuIconSavedMessages: icon {{ "menu/saved_messages", menuIconColor }};
@@ -188,6 +191,7 @@ menuIconUniqueProfile: icon {{ "settings/premium/features/feature_profile_cover"
 menuIconNftWear: icon {{ "menu/nft_wear", menuIconColor }};
 menuIconNftTakeOff: icon {{ "menu/nft_takeoff", menuIconColor }};
 menuIconShortcut: icon {{ "menu/shortcut", menuIconColor }};
+menuIconKeysLegend: icon {{ "menu/keyboard", menuIconColor }};
 menuIconHourglass: icon {{ "menu/hourglass", menuIconColor }};
 menuIconPayment: icon {{ "payments/payment_card", menuIconColor }};
 menuIconOrderPrice: icon {{ "menu/order_price", menuIconColor }};
@@ -221,9 +225,9 @@ menuIconRemovedUsers: icon {{ "menu/removed_users-24x24", menuIconColor }};
 menuIconWelcomeMessage: icon {{ "menu/welcome_message-24x24", menuIconColor }};
 menuIconMusic: icon {{ "menu/music-24x24", menuIconColor }};
 menuIconStar: icon {{ "menu/star", menuIconColor }};
+menuIconGrams: icon {{ "payments/ton_emoji-18x18", menuIconColor, point(3px, 2px) }};
+menuIconFragment: icon {{ "fragment", menuIconColor }};
 
-menuIconTTLAny: icon {{ "menu/auto_delete_plain", menuIconColor }};
-menuIconTTLAnyTextPosition: point(11px, 22px);
 menuIconTTL: icon {{ "menu/auto_delete", menuIconColor }};
 
 menuIconMuteForAny: icon {{ "menu/mute_for_plain", menuIconColor }};
@@ -248,12 +252,14 @@ mediaMenuIconDownloadLocked: icon {{ "menu/download_locked", mediaviewMenuFg }};
 mediaMenuIconCopy: icon {{ "menu/copy", mediaviewMenuFg }};
 mediaMenuIconForward: icon {{ "menu/forward", mediaviewMenuFg }};
 mediaMenuIconShare: icon {{ "menu/share2", mediaviewMenuFg }};
+mediaMenuIconSavedMessages: icon {{ "menu/saved_messages", mediaviewMenuFg }};
+mediaMenuIconSoundAdd: icon {{ "menu/sound_add", mediaviewMenuFg }};
 mediaMenuIconDelete: icon {{ "menu/delete", mediaviewMenuFg }};
 mediaMenuIconShowAll: icon {{ "menu/all_media", mediaviewMenuFg }};
 mediaMenuIconProfile: icon {{ "menu/profile", mediaviewMenuFg }};
 mediaMenuIconReport: icon {{ "menu/report", mediaviewMenuFg }};
 mediaMenuIconSaveStory: icon {{ "menu/stories_save", mediaviewMenuFg }};
-mediaMenuIconArchiveStory: icon {{ "menu/stories_archive", mediaviewMenuFg }};
+mediaMenuIconArchiveStory: icon {{ "menu/archive", mediaviewMenuFg }};
 mediaMenuIconStealthLocked: icon {{ "menu/stealth_locked", mediaviewMenuFg }};
 mediaMenuIconStealth: icon {{ "menu/stealth", mediaviewMenuFg }};
 mediaMenuIconStats: icon {{ "menu/stats", mediaviewMenuFg }};
@@ -266,12 +272,14 @@ mediaMenuIconBlock: icon {{ "menu/block", mediaviewMenuFg }};
 
 mediaMenuIconFlip: icon {{ "menu/flip", mediaviewMenuFg }};
 mediaMenuIconEdit: icon {{ "menu/edit", mediaviewMenuFg }};
+mediaMenuIconPrivacy: icon {{ "menu/lock", mediaviewMenuFg }};
 mediaMenuIconNightMode: icon {{ "menu/night_mode", mediaviewMenuFg }};
 mediaMenuIconFont: icon {{ "menu/fonts", mediaviewMenuFg }};
 mediaMenuIconTextStylePlain: icon {{ "menu/text_style_plain-22x22", mediaviewMenuFg, point(0px, 2px) }};
 mediaMenuIconTextStyleFramed: icon {{ "menu/text_style_framed-22x22", mediaviewMenuFg, point(0px, 2px) }};
 mediaMenuIconTextStyleSemiTransparent: icon {{ "menu/text_style_semi-22x22", mediaviewMenuFg, point(0px, 2px) }};
 mediaMenuIconTextStyleOpaque: icon {{ "menu/text_style_opaque-22x22", mediaviewMenuFg, point(0px, 2px) }};
+mediaMenuIconLocation: icon {{ "menu/rich/location-24x24", mediaviewMenuFg }};
 
 menuIconDeleteAttention: icon {{ "menu/delete", menuIconAttentionColor }};
 menuIconLeaveAttention: icon {{ "menu/leave", menuIconAttentionColor }};
@@ -313,6 +321,4 @@ mediaSpeedVeryFastActive: icon {{ "player/speed/audiospeed_menu_1.7", mediaviewT
 mediaSpeedSuperFast: icon {{ "player/speed/audiospeed_menu_2.0", mediaviewMenuFg }};
 mediaSpeedSuperFastActive: icon {{ "player/speed/audiospeed_menu_2.0", mediaviewTextLinkFg }};
 
-menuIconMakeBig: icon {{ "player/player_fullscreen", menuIconColor }};
-menuIconMakeSmall: icon {{ "player/player_minimize", menuIconColor }};
 menuIconChangeOrder: icon {{ "player/player_order", menuIconColor }};

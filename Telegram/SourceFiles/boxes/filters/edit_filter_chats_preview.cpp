@@ -14,6 +14,7 @@ https://github.com/fagramdesktop/fadesktop/blob/dev/LEGAL
 #include "ui/text/text_options.h"
 #include "ui/widgets/buttons.h"
 #include "ui/painter.h"
+
 #include "styles/style_chat.h"
 #include "styles/style_window.h"
 

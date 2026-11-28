@@ -7,9 +7,9 @@ https://github.com/fagramdesktop/fadesktop/blob/dev/LEGAL
 */
 #pragma once
 
+#include "base/weak_ptr.h"
 #include "data/data_abstract_sparse_ids.h"
 #include "storage/storage_user_photos.h"
-#include "base/weak_ptr.h"
 
 class UserData;
 

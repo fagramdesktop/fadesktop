@@ -7,11 +7,11 @@ https://github.com/fagramdesktop/fadesktop/blob/dev/LEGAL
 */
 #pragma once
 
-#include "ui/effects/animation_value.h"
-#include "core/file_location.h"
-#include "data/data_audio_msg_id.h"
 #include "base/bytes.h"
 #include "base/timer.h"
+#include "core/file_location.h"
+#include "data/data_audio_msg_id.h"
+#include "ui/effects/animation_value.h"
 
 #include <QtCore/QTimer>
 
@@ -161,10 +161,6 @@ public:
 
 	Streaming::TimePoint getExternalSyncTimePoint(
 		const AudioMsgId &audio) const;
-	crl::time getExternalCorrectedTime(
-		const AudioMsgId &id,
-		crl::time frameMs,
-		crl::time systemMs);
 
 	void stopAndClear();
 

@@ -10,5 +10,5 @@ https://github.com/fagramdesktop/fadesktop/blob/dev/LEGAL
 
 constexpr auto AppFAVersion = 2006000;
 constexpr auto AppFAVersionStr = "2.6";
-constexpr auto AppTGDVersion = "7.3.1";
+constexpr auto AppTGDVersion = "7.4.7";
 constexpr auto AppFABetaVersion = false;

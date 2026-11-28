@@ -7,8 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #pragma once
 
-#include "settings/settings_common.h"
 #include "api/api_user_privacy.h"
+#include "settings/settings_common.h"
 
 class EditPrivacyController;
 
@@ -31,7 +31,6 @@ object_ptr<Ui::BoxContent> EditCloudPasswordBox(
 object_ptr<Ui::BoxContent> ClearPaymentInfoBox(
 	not_null<::Main::Session*> session);
 void OpenFileConfirmationsBox(not_null<Ui::GenericBox*> box);
-void RemoveCloudPassword(not_null<Window::SessionController*> session);
 object_ptr<Ui::BoxContent> CloudPasswordAppOutdatedBox();
 
 not_null<Ui::SettingsButton*> AddPrivacyButton(

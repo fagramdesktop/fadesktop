@@ -7,25 +7,26 @@ https://github.com/fagramdesktop/fadesktop/blob/dev/LEGAL
 */
 #include "history/view/media/history_view_media_grouped.h"
 
-#include "history/history_item_components.h"
-#include "history/history_item.h"
-#include "history/history.h"
-#include "history/view/history_view_element.h"
-#include "history/view/history_view_cursor_state.h"
-#include "history/view/history_view_message.h"
 #include "data/data_document.h"
 #include "data/data_media_types.h"
 #include "data/data_session.h"
-#include "storage/storage_shared_media.h"
+#include "history/view/history_view_cursor_state.h"
+#include "history/view/history_view_element.h"
+#include "history/view/history_view_message.h"
+#include "history/history.h"
+#include "history/history_item.h"
+#include "history/history_item_components.h"
 #include "lang/lang_keys.h"
+#include "layout/layout_selection.h"
 #include "media/streaming/media_streaming_utility.h"
-#include "ui/grouped_layout.h"
+#include "storage/storage_shared_media.h"
 #include "ui/chat/chat_style.h"
 #include "ui/chat/message_bubble.h"
 #include "ui/text/text_options.h"
+#include "ui/grouped_layout.h"
 #include "ui/painter.h"
 #include "ui/power_saving.h"
-#include "layout/layout_selection.h"
+
 #include "styles/style_chat.h"
 
 namespace HistoryView {
@@ -326,16 +327,6 @@ QRect GroupedMedia::groupItemRect(int index) const {
 			groupedPadding().top());
 	}
 	return {};
-}
-
-Media *GroupedMedia::partMediaAt(QPoint point) const {
-	point -= QPoint(0, groupedPadding().top());
-	for (const auto &part : _parts) {
-		if (part.geometry.contains(point)) {
-			return part.content.get();
-		}
-	}
-	return nullptr;
 }
 
 Media *GroupedMedia::lookupSpoilerTagMedia() const {

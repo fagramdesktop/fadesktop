@@ -7,9 +7,9 @@ https://github.com/fagramdesktop/fadesktop/blob/dev/LEGAL
 */
 #pragma once
 
-#include "ui/layers/box_content.h"
-#include "mtproto/sender.h"
 #include "core/core_cloud_password.h"
+#include "mtproto/sender.h"
+#include "ui/layers/box_content.h"
 
 namespace MTP {
 class Instance;

@@ -7,8 +7,8 @@ https://github.com/fagramdesktop/fadesktop/blob/dev/LEGAL
 */
 #pragma once
 
-#include "ui/rp_widget.h"
 #include "info/media/info_media_widget.h"
+#include "ui/rp_widget.h"
 
 namespace Ui {
 class FlatLabel;

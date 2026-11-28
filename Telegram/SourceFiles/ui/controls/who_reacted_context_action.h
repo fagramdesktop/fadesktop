@@ -8,9 +8,9 @@ https://github.com/fagramdesktop/fadesktop/blob/dev/LEGAL
 #pragma once
 
 #include "base/unique_qptr.h"
-#include "ui/widgets/menu/menu_item_base.h"
-#include "ui/text/text_custom_emoji.h"
 #include "data/data_message_reaction_id.h"
+#include "ui/text/text_custom_emoji.h"
+#include "ui/widgets/menu/menu_item_base.h"
 
 namespace Ui {
 

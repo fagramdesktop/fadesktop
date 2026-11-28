@@ -7,10 +7,10 @@ https://github.com/fagramdesktop/fadesktop/blob/dev/LEGAL
 */
 #pragma once
 
-#include "ui/wrap/slide_wrap.h"
-#include "ui/effects/animations.h"
 #include "base/object_ptr.h"
 #include "base/timer.h"
+#include "ui/effects/animations.h"
+#include "ui/wrap/slide_wrap.h"
 
 class Painter;
 

@@ -7,10 +7,10 @@ https://github.com/fagramdesktop/fadesktop/blob/dev/LEGAL
 */
 #pragma once
 
-#include "ui/text/text.h" // Ui::kQFixedMax.
-#include "data/data_peer_id.h"
-#include "data/data_msg_id.h"
 #include "base/qt/qt_compare.h"
+#include "data/data_msg_id.h"
+#include "data/data_peer_id.h"
+#include "ui/text/text.h" // Ui::kQFixedMax.
 
 struct AudioAlbumThumbLocation;
 class HistoryItem;
@@ -114,8 +114,6 @@ using FilterId = int32;
 using MessageIdsList = std::vector<FullMsgId>;
 
 [[nodiscard]] PeerId PeerFromMessage(const MTPmessage &message);
-[[nodiscard]] MTPDmessage::Flags FlagsFromMessage(
-	const MTPmessage &message);
 [[nodiscard]] MsgId IdFromMessage(const MTPmessage &message);
 [[nodiscard]] TimeId DateFromMessage(const MTPmessage &message);
 [[nodiscard]] BusinessShortcutId BusinessShortcutIdFromMessage(

@@ -9,6 +9,7 @@ https://github.com/fagramdesktop/fadesktop/blob/dev/LEGAL
 
 #include "ui/effects/animation_value_f.h"
 #include "ui/ui_utility.h"
+
 #include "styles/style_basic.h"
 #include "styles/style_widgets.h"
 

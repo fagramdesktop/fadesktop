@@ -5,11 +5,11 @@ the unofficial desktop client based on Telegram Desktop.
 For license and copyright information please follow this link:
 https://github.com/fagramdesktop/fadesktop/blob/dev/LEGAL
 */
-#include "statistics/statistics_common.h"
 #include "statistics/view/abstract_chart_view.h"
 
 #include "data/data_statistics_chart.h"
 #include "statistics/chart_lines_filter_controller.h"
+#include "statistics/statistics_common.h"
 #include "statistics/statistics_types.h"
 
 namespace Statistic {

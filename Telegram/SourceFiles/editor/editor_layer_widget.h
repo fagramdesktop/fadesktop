@@ -7,11 +7,11 @@ https://github.com/fagramdesktop/fadesktop/blob/dev/LEGAL
 */
 #pragma once
 
-#include "ui/layers/layer_widget.h"
-#include "ui/image/image.h"
-#include "editor/photo_editor_common.h"
 #include "base/unique_qptr.h"
-#include "base/timer.h"
+#include "editor/photo_editor_common.h"
+#include "ui/effects/layer_backdrop.h"
+#include "ui/image/image.h"
+#include "ui/layers/layer_widget.h"
 
 enum class ImageRoundRadius;
 
@@ -26,9 +26,11 @@ class LayerWidget final : public Ui::LayerWidget {
 public:
 	LayerWidget(
 		not_null<QWidget*> parent,
-		base::unique_qptr<Ui::RpWidget> content);
+		base::unique_qptr<Ui::RpWidget> content,
+		Fn<void()> shown = nullptr);
 
 	void parentResized() override;
+	void showFinished() override;
 	bool closeByOutsideClick() const override;
 
 private:
@@ -39,22 +41,10 @@ private:
 	void forwardKeyEvent(not_null<QKeyEvent*> e);
 
 	void start();
-	void cacheBackground();
-	void checkBackgroundStale();
-	void checkCacheBackground();
-	[[nodiscard]] QImage renderBackground();
-	void backgroundReady(QImage background, bool night);
-	void startBackgroundFade();
 
 	const base::unique_qptr<Ui::RpWidget> _content;
-	QImage _backgroundBack;
-	QImage _background;
-	QImage _backgroundNext;
-	Ui::Animations::Simple _backgroundFade;
-	base::Timer _backgroundTimer;
-	crl::time _lastAreaChangeTime = 0;
-	bool _backgroundCaching = false;
-	bool _backgroundNight = false;
+	Fn<void()> _shown;
+	Ui::LayerBackdrop _backdrop;
 	bool _forwardingKeyEvent = false;
 	bool _keyEventIgnored = false;
 
