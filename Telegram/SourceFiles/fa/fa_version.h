@@ -8,7 +8,7 @@ https://github.com/fagramdesktop/fadesktop/blob/dev/LEGAL
 
 #pragma once
 
-constexpr auto AppFAVersion = 2006001;
-constexpr auto AppFAVersionStr = "2.6.1";
+constexpr auto AppFAVersion = 2006002;
+constexpr auto AppFAVersionStr = "2.6.2";
 constexpr auto AppTGDVersion = "7.4.7";
 constexpr auto AppFABetaVersion = false;
