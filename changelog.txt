@@ -1,3 +1,7 @@
+2.6.1 (29.11.26)
+
+- Updated tdesktop to v7.4.7
+
 2.6.0 (12.10.26)
 
 - Updated tdesktop to v7.3.1
