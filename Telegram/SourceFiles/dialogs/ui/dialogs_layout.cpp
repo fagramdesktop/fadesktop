@@ -688,8 +688,10 @@ void PaintRow(
 				.elisionLines = 1,
 			});
 		}
-	} else if (!item) {
-		if (hintDateShown) {
+	} else if (draft
+		|| (supportMode
+			&& entry->session().supportHelper().isOccupiedBySomeone(history))) {
+		if (!promoted) {
 			PaintDialogDate(p, entry, fakeRow, date, rectForName, context);
 		}
 
@@ -725,7 +727,7 @@ void PaintRow(
 					availableWidth,
 					context.width,
 					color,
-					context.now)) {
+					context.paused)) {
 				auto &cache = thread->cloudDraftTextCache();
 				if (cache.isEmpty()) {
 					using namespace TextUtilities;
@@ -742,11 +744,13 @@ void PaintRow(
 							lt_from_part,
 							std::move(draftWrapped),
 							lt_message,
-							DialogsPreviewText({
-								.text = draft->textWithTags.text,
-								.entities = ConvertTextTagsToEntities(
-									draft->textWithTags.tags),
-							}),
+							(draft->hasRichMessage()
+								? DialogsPreviewText(draft->richMessageSummary)
+								: DialogsPreviewText({
+									.text = draft->textWithTags.text,
+									.entities = ConvertTextTagsToEntities(
+										draft->textWithTags.tags),
+								})),
 							tr::marked);
 					if (draft && draft->reply) {
 						draftText = Ui::Text::Colorized(
@@ -791,6 +795,10 @@ void PaintRow(
 			}
 		}
 	} else if (!item) {
+		if (hintDateShown) {
+			PaintDialogDate(p, entry, fakeRow, date, rectForName, context);
+		}
+
 		if (!screenshotModeOn) {
 			auto availableWidth = namewidth;
 			if (const auto used = PaintRightButton(p, context)) {
